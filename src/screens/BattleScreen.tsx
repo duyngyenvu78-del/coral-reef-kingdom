@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { adHooks, maybeInterstitial } from '../ads/ads.ts';
 import { sfx } from '../audio/audio.ts';
+import { boostOf } from '../game/economy.ts';
+import { advance, tally, type Tally } from '../game/missions.ts';
+import { ITEM_IDS, type ItemId } from '../game/shopCatalog.ts';
 import { ftueStep, type FtueStep } from '../game/ftue.ts';
 import { BLESSING, synergiesOf, SYNERGIES, tagsOf } from '../game/reefBlessings.ts';
 import {
-  castSkill, chooseBlessing, createBattle, drop, flanking, sell, sellValue, starsFor, startWave, step, summon, summonCost, wipe,
+  applyItem, castSkill, chooseBlessing, createBattle, drop, flanking, rerollBlessings, sell, sellValue, starsFor, startWave, step, summon, summonCost,
+  whaleRescue, wipe,
 } from '../game/reefEngine.ts';
 import { levelById, nextStage } from '../game/reefWaves.ts';
 import type { Battle, BattleEvent, BlessingId, SkillId, SynergyId } from '../game/reefTypes.ts';
@@ -12,12 +17,15 @@ import { settle, settleEndless } from '../game/rewards.ts';
 import { restore, snapshot as saveSnapshot, worthSaving } from '../game/snapshot.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { createBattleView, type ViewState } from '../render/battleCanvas.ts';
+import { paintItem } from '../render/skins.ts';
 import { getSave, updateSave } from '../storage.ts';
 import { FitText } from '../ui/FitText.tsx';
 import { FtueHand, type Point } from '../ui/FtueHand.tsx';
 import {
-  CloseIcon, CrackIcon, InkIcon, LaunchIcon, PauseIcon, PearlIcon, RecoverIcon, ShellIcon, ShieldIcon, SummonIcon, TagIcon, TideIcon, VortexIcon,
+  CloseIcon, CrackIcon, InkIcon, LaunchIcon, PauseIcon, PearlIcon, RecoverIcon, ShellIcon, ShieldIcon, SummonIcon, TagIcon, TideIcon, VideoIcon, VortexIcon,
 } from '../ui/icons.tsx';
+import { useTapGuard } from '../ui/guard.ts';
+import { Thumb } from '../ui/Thumb.tsx';
 import { useSave } from '../ui/useSave.ts';
 
 const DT = 1 / 30;
@@ -35,6 +43,8 @@ function hudOf(b: Battle) {
     tide: b.tide,
     blessings: b.blessings.join(),
     offers: b.offers.join(),
+    rerolled: b.rerolled,
+    whaled: b.whaled,
     board: b.cells.map((c) => c.unit?.id ?? c.type).join(),
     boss: boss
       ? {
@@ -56,8 +66,20 @@ interface Result {
   stars: number;
   pearls: number;
   shells: number;
+  doubled?: boolean;
   /** Vực Thẳm: số sóng vượt được và kỷ lục. */
   endless?: { wave: number; best: number };
+}
+
+/** Vực Thẳm trả thưởng theo số sóng; đã trả rồi (trước khi được cứu) thì chỉ trả phần thêm. */
+function payEndless(b: Battle) {
+  const save = getSave();
+  const full = settleEndless(save, b.wave);
+  const before = settleEndless(save, b.paid);
+  const pearls = full.pearls - before.pearls;
+  const shells = full.shells - before.shells;
+  b.paid = Math.max(b.paid, b.wave);
+  return { pearls, shells, patch: { ...full.patch, pearls: save.pearls + pearls, shells: save.shells + shells } };
 }
 
 /** Lưu trận đang dở (thoát app, đổi mạng hay về Bản đồ đều nối lại được). */
@@ -79,6 +101,17 @@ function feedback(e: BattleEvent, view: ReturnType<typeof createBattleView>, hit
     hitstop.left = HITSTOP;
   };
   switch (e.type) {
+    case 'item':
+      if (e.item === 'hammer') {
+        view.shake(12);
+        freeze();
+        return sfx('armor', 0.7);
+      }
+      return sfx(e.item === 'shield' ? 'shield' : e.item === 'star' ? 'milestone' : 'charged');
+    case 'evolve': return sfx('merge', 2 ** (((e.tier - 2) * 3) / 12));
+    case 'whale':
+      view.shake(8);
+      return sfx('whale');
     case 'summon': return sfx('summon');
     case 'merge':
       sfx('merge', 2 ** (((e.tier - 2) * 3) / 12));
@@ -132,8 +165,26 @@ export function BattleScreen({ stage, resume, onPlay, onMap }: { stage: string; 
   });
   const [ftue, setFtue] = useState(() => !saved && stage === '1-1' && !getSave().ftueDone);
   const battle = useRef<Battle>(null);
-  battle.current ??= saved ?? createBattle(level, (Date.now() % 1e9) | 0, ftue);
+  if (!battle.current) {
+    const boost = boostOf(getSave());
+    battle.current = saved ?? createBattle(level, (Date.now() % 1e9) | 0, ftue, boost);
+    battle.current.boost = boost;
+  }
   const b = battle.current;
+  const counts = useRef<Tally>({});
+  /** Ghi tiến độ nhiệm vụ đã gom trong trận. */
+  const flush = useCallback(() => {
+    const patch = advance(getSave(), counts.current);
+    counts.current = {};
+    if (patch) updateSave(patch);
+  }, []);
+  const [armed, setArmed] = useState<ItemId | null>(null);
+  const armedRef = useRef<ItemId | null>(null);
+  armedRef.current = armed;
+  const guard = useTapGuard();
+  const [waiting, setWaiting] = useState(false);
+  const doubled = useRef(false);
+  const settleTimer = useRef<number>(undefined);
 
   const root = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -196,6 +247,7 @@ export function BattleScreen({ stage, resume, onPlay, onMap }: { stage: string; 
       }
       for (const e of b.events.splice(0)) {
         feedback(e, scene, hitstop);
+        tally(counts.current, e, !!level.endless);
         if (e.type === 'full' || e.type === 'poor') setShake({ id: ms, what: e.type });
         if (e.type === 'full') ui.current.hintUntil = performance.now() + 1400;
         if (e.type === 'synergy') setBanner({ id: e.id, key: ms });
@@ -205,20 +257,22 @@ export function BattleScreen({ stage, resume, onPlay, onMap }: { stage: string; 
           const stars = won ? starsFor(b) : 0;
           if (level.endless) {
             const best = getSave().bestEndlessWave;
-            const reward = settleEndless(getSave(), b.wave);
+            const reward = payEndless(b);
             updateSave({ ...reward.patch, activeBattle: null });
-            setTimeout(() => setResult({ won, stars, pearls: reward.pearls, shells: reward.shells, endless: { wave: b.wave, best: Math.max(best, b.wave) } }), 900);
+            settleTimer.current = window.setTimeout(() => setResult({ won, stars, pearls: reward.pearls, shells: reward.shells, endless: { wave: b.wave, best: Math.max(best, b.wave) } }), 900);
           } else {
             const reward = settle(getSave(), stage, won, stars);
             updateSave({ ...reward.patch, activeBattle: null });
-            setTimeout(() => setResult({ won, stars, pearls: reward.pearls, shells: reward.shells }), 900);
+            settleTimer.current = window.setTimeout(() => setResult({ won, stars, pearls: reward.pearls, shells: reward.shells }), 900);
           }
           setFtue(false);
+          flush();
         }
       }
       // Hết đợt, chọn xong thẻ: lưu lại.
       if (b.phase !== phase) {
         phase = b.phase;
+        flush();
         persist(b);
       }
       scene.draw(b, ui.current);
@@ -233,17 +287,23 @@ export function BattleScreen({ stage, resume, onPlay, onMap }: { stage: string; 
     raf = requestAnimationFrame(frame);
     const onHide = () => {
       if (!document.hidden) return;
+      flush();
       persist(b);
       if (b.phase === 'battle') setPaused(true);
     };
-    const onLeave = () => persist(b);
+    const onLeave = () => {
+      flush();
+      persist(b);
+    };
     document.addEventListener('visibilitychange', onHide);
     window.addEventListener('pagehide', onLeave);
     // Móc cho scripts/shots.mjs: chỉ bật khi URL có ?debug=1.
     if (new URLSearchParams(window.location.search).has('debug'))
-      Object.assign(window, { __battle: { state: b, cellPos: scene.cellPos, hold: (on: boolean) => (run.current.paused = run.current.held = on) } });
+      Object.assign(window, { __battle: { state: b, cellPos: scene.cellPos, project: scene.project, hold: (on: boolean) => (run.current.paused = run.current.held = on) } });
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(settleTimer.current);
+      flush();
       observer.disconnect();
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pagehide', onLeave);
@@ -319,9 +379,29 @@ export function BattleScreen({ stage, resume, onPlay, onMap }: { stage: string; 
     }
   };
 
+  /** Dùng đạo cụ tại điểm chạm; không có tác dụng thì giữ nguyên trong túi. */
+  const useOn = (item: ItemId, p: Point) => {
+    const scene = view.current!;
+    if (getSave().consumables[item] <= 0) return setArmed(null);
+    const at = scene.toWorld(p.x, p.y);
+    if (!applyItem(b, item, { ...at, cell: scene.cellAt(p.x, p.y) })) {
+      sfx('deny');
+      return;
+    }
+    const stock = getSave().consumables;
+    updateSave({ consumables: { ...stock, [item]: stock[item] - 1 } });
+    persist(b);
+    setArmed(null);
+    ui.current.aim = null;
+  };
+
   const onDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const p = point(e);
     e.currentTarget.setPointerCapture(e.pointerId);
+    if (armedRef.current) {
+      press.current = null;
+      return useOn(armedRef.current, p);
+    }
     if (run.current.aiming) {
       ui.current.aim = p;
       return;
@@ -390,6 +470,7 @@ export function BattleScreen({ stage, resume, onPlay, onMap }: { stage: string; 
     }
   }, [charged]);
 
+  const items = ftue || (hud.phase !== 'prep' && hud.phase !== 'battle') ? [] : ITEM_IDS.filter((id) => save.consumables[id] > 0);
   const blessings = hud.blessings ? (hud.blessings.split(',') as BlessingId[]) : [];
   const tags = tagsOf(blessings);
   const active = synergiesOf(blessings);
@@ -410,9 +491,49 @@ export function BattleScreen({ stage, resume, onPlay, onMap }: { stage: string; 
     return () => clearTimeout(id);
   }, [banner]);
 
+  /** Rời bảng kết quả: chỉ lúc này mới được phép chèn interstitial. */
+  const leave = (go: () => void) =>
+    guard(() => {
+      void maybeInterstitial(stage);
+      go();
+    });
+
+  const rescue = async () => {
+    setWaiting(true);
+    const ok = await adHooks.offerRevive();
+    setWaiting(false);
+    if (ok && whaleRescue(b)) {
+      setResult(null);
+      persist(b);
+    }
+  };
+
+  const double = async () => {
+    if (!result || doubled.current) return;
+    setWaiting(true);
+    const ok = await adHooks.offerDoubleReward();
+    setWaiting(false);
+    if (!ok || doubled.current) return;
+    doubled.current = true;
+    const s = getSave();
+    updateSave({ pearls: s.pearls + result.pearls, shells: s.shells + result.shells });
+    sfx('coin');
+    setResult({ ...result, doubled: true });
+  };
+
+  const reroll = async () => {
+    setWaiting(true);
+    const ok = await adHooks.offerReroll();
+    setWaiting(false);
+    if (ok && rerollBlessings(b)) {
+      sfx('card');
+      persist(b);
+    }
+  };
+
   /** Bỏ trận (chơi lại hoặc từ bỏ). Vực Thẳm vẫn được thưởng theo số sóng đã qua. */
   const discard = () => {
-    const reward = level.endless && b.wave > 0 ? settleEndless(getSave(), b.wave).patch : null;
+    const reward = level.endless && b.wave > 0 ? payEndless(b).patch : null;
     b.phase = 'lost'; // không cho lưu lại nữa
     updateSave({ ...reward, activeBattle: null });
   };
@@ -493,6 +614,38 @@ export function BattleScreen({ stage, resume, onPlay, onMap }: { stage: string; 
           </div>
         )}
       </div>
+
+      {items.length > 0 && (
+        <div className="items" role="toolbar" aria-label={t('item.bar')}>
+          {items.map((item) => (
+            <button
+              key={item}
+              className={`item ${armed === item ? 'armed' : ''}`}
+              data-item={item}
+              aria-pressed={armed === item}
+              aria-label={`${t(`item.${item}.name`)} ×${save.consumables[item]}`}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                setAiming(false);
+                ui.current.aim = null;
+                select(null);
+                setArmed(armed === item ? null : item);
+              }}
+              onPointerMove={(e) => {
+                // Kéo thẳng từ nút vào ô hoặc sân.
+                if (e.buttons && !over(e.currentTarget, e) && item === 'hammer') ui.current.aim = point(e);
+              }}
+              onPointerUp={(e) => {
+                ui.current.aim = null;
+                if (!over(e.currentTarget, e) && over(area.current, e)) useOn(item, point(e));
+              }}
+            >
+              <Thumb id={item} draw={(c, w, h) => paintItem(c, item, w / 2, h / 2 + 1, h * 0.95)} />
+              <b>{save.consumables[item]}</b>
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="controls">
         <button
@@ -611,6 +764,12 @@ export function BattleScreen({ stage, resume, onPlay, onMap }: { stage: string; 
                   </button>
                 );
               })}
+              {hud.rerolled !== hud.wave && (
+                <button className="btn violet wide" data-act="reroll" disabled={waiting} onClick={reroll}>
+                  <VideoIcon />
+                  {t('ad.reroll')}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -693,24 +852,41 @@ export function BattleScreen({ stage, resume, onPlay, onMap }: { stage: string; 
               <div className="rewards">
                 <span className="pill">
                   <PearlIcon />
-                  <b>+{result.pearls}</b>
+                  <b>+{result.pearls * (result.doubled ? 2 : 1)}</b>
                 </span>
                 {result.shells > 0 && (
                   <span className="pill">
                     <ShellIcon />
-                    <b>+{result.shells}</b>
+                    <b>+{result.shells * (result.doubled ? 2 : 1)}</b>
                   </span>
                 )}
               </div>
+              {!result.won && !hud.whaled && (
+                <button className="btn teal wide stack" data-act="whale" disabled={waiting} onClick={rescue}>
+                  <span>
+                    <VideoIcon />
+                    {t('ad.whale')}
+                  </span>
+                  <small>{t('ad.whaleDesc')}</small>
+                </button>
+              )}
+              {(result.won || result.endless) && result.pearls + result.shells > 0 && !doubled.current && (
+                <button className="btn violet wide" data-act="double" disabled={waiting} onClick={double}>
+                  <VideoIcon />
+                  {t('ad.double')}
+                  <b>×2</b>
+                </button>
+              )}
+              {result.doubled && <p className="notice">{t('ad.doubled')}</p>}
               {result.won && levelById(next) && (
-                <button className="btn coral wide" data-act="next" onClick={() => onPlay(next)}>
+                <button className="btn coral wide" data-act="next" onClick={() => leave(() => onPlay(next))}>
                   {t(next === 'endless' ? 'endless.short' : 'battle.next')}
                 </button>
               )}
-              <button className={`btn wide ${result.won ? 'gold' : 'coral'}`} data-act="retry" onClick={() => onPlay(stage)}>
+              <button className={`btn wide ${result.won ? 'gold' : 'coral'}`} data-act="retry" onClick={() => leave(() => onPlay(stage))}>
                 {t('battle.retry')}
               </button>
-              <button className="btn pale wide" data-act="map" onClick={onMap}>
+              <button className="btn pale wide" data-act="map" onClick={() => leave(onMap)}>
                 {t('btn.map')}
               </button>
             </div>

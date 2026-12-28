@@ -8,9 +8,11 @@ import { canMerge, flanking, isArmored, maxHpOf, mergeableCells } from '../game/
 import { chapterOf } from '../game/reefWaves.ts';
 import { backdrop, farReef, surface, THEMES, type Rect } from './oceanScene.ts';
 import {
-  anemone, brainCoral, contactShadow, CORAL, coralBranch, ellipse, ENEMY_PAINTERS, gloss, paintUnit, pearl,
+  anemone, brainCoral, contactShadow, CORAL, coralBranch, ellipse, ENEMY_PAINTERS, gloss, pearl,
   pedestal, rng, rock, solid, sparkle, tierBack, TIER_TONES, tierFront, type Ctx, type EnemyArt, type UnitId,
 } from './reefArt.ts';
+import { getSave } from '../storage.ts';
+import { BOARDS, paintFx, paintSkinned, rimDecor } from './skins.ts';
 import { getSprite, loadSprites } from './spriteLoader.ts';
 
 const TAU = Math.PI * 2;
@@ -49,6 +51,7 @@ interface Anim {
 const LIFE: Partial<Record<BattleEvent['type'], number>> = {
   beam: 0.3, bounce: 0.25, bolt: 0.28, ink: 0.55, smash: 0.35, bump: 0.25, zap: 0.45, damage: 0.65, armorBreak: 0.5,
   shellBreak: 0.6, inkSpray: 0.5, wipe: 0.55, phase: 1.3, stunWave: 0.7, pulse: 0.7,
+  item: 0.8, evolve: 0.7, whale: 3.2,
   death: 0.6, merge: 0.6, summon: 0.45, sell: 0.6, econ: 1.1, vortex: 0.9, shield: 0.9, gateHit: 0.35, unitDown: 0.6,
 };
 
@@ -139,7 +142,9 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
       else anemone(k, x, sy(y), 18 * u, tones[i % 4]);
     }
 
-    // thềm đá san hô vát dày
+    // thềm đá san hô vát dày (màu theo skin đang trang bị)
+    const skin = getSave().equippedBoardSkin;
+    const board = BOARDS[skin];
     const pad = cell * 0.11;
     const depth = Math.max(12, Math.min(16, cell * 0.2));
     const left = [sx(0, 0) - pad, boardTop - pad] as const;
@@ -160,17 +165,17 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     k.translate(0, depth);
     outline();
     const side = k.createLinearGradient(left[0], 0, right[0], 0);
-    side.addColorStop(0, '#c5608c');
-    side.addColorStop(0.35, '#e88aa4');
-    side.addColorStop(1, '#6a2a68');
+    side.addColorStop(0, board.side[0]);
+    side.addColorStop(0.35, board.side[1]);
+    side.addColorStop(1, board.side[2]);
     k.fillStyle = side;
     k.fill();
     k.restore();
     outline();
     const top = k.createLinearGradient(left[0], left[1], br[0], br[1]);
-    top.addColorStop(0, '#ffdcd4');
-    top.addColorStop(0.5, '#f29ab4');
-    top.addColorStop(1, '#a9528f');
+    top.addColorStop(0, board.top[0]);
+    top.addColorStop(0.5, board.top[1]);
+    top.addColorStop(1, board.top[2]);
     k.fillStyle = top;
     k.fill();
     k.strokeStyle = 'rgba(255,255,255,.7)';
@@ -183,7 +188,7 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
       const type = battle.cells[i].type;
       // ô lõm: thành trên-trái tối, mép dưới-phải bắt sáng
       quad(k, col, row, 0.045, 10);
-      k.fillStyle = '#7b3f78';
+      k.fillStyle = board.recess;
       k.fill();
       k.save();
       quad(k, col, row, 0.045, 10);
@@ -192,15 +197,25 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
       quad(k, col, row, 0.045, 10);
       const even = (row + col) % 2 === 0;
       const g = k.createLinearGradient(sx(col, row), sy(row), sx(col + 1, row + 1), sy(row + 1));
-      g.addColorStop(0, type === 'shell_econ' ? '#fff3d8' : even ? '#d9f7ea' : '#c3eee8');
-      g.addColorStop(1, type === 'shell_econ' ? '#f3c98f' : even ? '#a3d8c4' : '#84c4c4');
+      const tile = type === 'shell_econ' ? ['#fff3d8', '#f3c98f'] : even ? board.even : board.odd;
+      g.addColorStop(0, tile[0]);
+      g.addColorStop(1, tile[1]);
       k.fillStyle = g;
       k.fill();
       k.restore();
       quad(k, col, row, 0.045, 10);
-      k.strokeStyle = 'rgba(255,255,255,.55)';
+      k.strokeStyle = board.line;
       k.lineWidth = 1;
-      k.stroke();
+      if (board.motif === 'neon') {
+        // Viền ô phát quang xanh-hồng xen kẽ.
+        k.save();
+        k.strokeStyle = even ? '#5ff2ff' : '#ff5ac8';
+        k.lineWidth = 2;
+        k.shadowColor = k.strokeStyle;
+        k.shadowBlur = 10;
+        k.stroke();
+        k.restore();
+      } else k.stroke();
       const p = cellPos(i);
       if (type === 'rock') {
         rock(k, p.x, p.y + rowH * 0.28, p.size * 0.8, rowH * 0.66);
@@ -209,6 +224,11 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
       }
       if (type === 'shell_econ') shellTile(k, p.x, p.y + rowH * 0.12, p.size);
     }
+
+    const rim: [number, number][] = [];
+    for (let i = 0; i <= 8; i++) rim.push([sx((i * COLS) / 8, 0), boardTop - pad * 0.7]);
+    for (let j = 1; j <= 4; j++) for (const col of [0, COLS]) rim.push([sx(col, j * 0.9) + (col ? pad * 0.7 : -pad * 0.7), sy(j * 0.9)]);
+    rimDecor(k, skin, rim, cell);
 
     // Cổng Ngọc Trai dưới đáy thềm
     const gy = sy(ROWS) + depth + cell * 0.6;
@@ -274,7 +294,8 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
 
   // ── Sprite cache ──
   function unitSprite(kind: UnitId, tier: number, blink: boolean) {
-    const key = `${kind}${tier}${blink}`;
+    const skin = getSave().equippedUnitSkin;
+    const key = `${kind}${tier}${blink}${skin}`;
     let sprite = sprites.get(key);
     if (sprite) return sprite;
     const s = geo.cell;
@@ -285,9 +306,7 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     k.translate(0, s * 0.02);
     k.scale((s / 100) * (0.64 + tier * 0.022), (s / 100) * (0.64 + tier * 0.022));
     tierBack(k, tier);
-    const webp = getSprite('units', kind);
-    if (webp) k.drawImage(webp, -50, -100, 100, 100);
-    else paintUnit(k, kind, blink ? 3.62 : 0.6);
+    paintSkinned(k, kind, blink ? 3.62 : 0.6, skin);
     tierFront(k, tier);
     k.restore();
     // huy hiệu cấp: đọc được ngay, không cần chữ
@@ -631,7 +650,19 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     const fade = 1 - p;
     c.save();
     c.globalAlpha = Math.min(1, fade * 1.6);
-    if (e.type === 'beam') {
+    const skinFx = getSave().equippedMergeFx;
+    if (e.type === 'whale') {
+      c.globalAlpha = 1;
+      drawWhale(p);
+    } else if (e.type === 'item') {
+      drawItem(e, p);
+    } else if (e.type === 'evolve') {
+      const at = cellPos(e.cell);
+      c.globalCompositeOperation = 'lighter';
+      glow(at.x, at.y - s * 0.3, s * (0.5 + p * 0.7), '255,235,130', fade * 0.8);
+      for (let i = 0; i < 7; i++) sparkle(c, at.x + Math.sin(i * 2.4) * s * 0.45, at.y - p * s * (0.5 + (i % 3) * 0.3), s * 0.14 * fade + 1, fade);
+      paintFx(c, skinFx, at.x, at.y - s * 0.2, s, p, fx.seed);
+    } else if (e.type === 'beam') {
       c.globalCompositeOperation = 'lighter';
       const x0 = sx(e.x, e.y), y0 = sy(e.y) - s * 0.3;
       const x1 = sx(e.x, e.toY), y1 = sy(e.toY) - s * 0.2;
@@ -789,7 +820,115 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
       ellipse(sx(e.x, ROWS), sy(ROWS) + s * 0.6, s * (0.3 + p), s * 0.2)(c);
       c.fill();
     }
+    // Skin hiệu ứng: nở thêm khi ghép và khi hạ quái.
+    if (skinFx !== 'bubble') {
+      c.globalAlpha = 1;
+      if (e.type === 'merge') {
+        const at = cellPos(e.cell);
+        paintFx(c, skinFx, at.x, at.y - s * 0.25, s * (1 + e.tier * 0.06), p, fx.seed);
+      } else if (e.type === 'death') paintFx(c, skinFx, sx(e.x, e.y), sy(e.y) - s * 0.2, s * 0.6, p, fx.seed);
+    }
     c.restore();
+  }
+
+  /** Đạo cụ: vòng sáng tại điểm dùng; Búa nện xuống, Khiên bừng trước Cổng. */
+  function drawItem(e: Extract<BattleEvent, { type: 'item' }>, p: number) {
+    const s = geo.cell;
+    const x = sx(e.x, e.y);
+    const y = sy(e.y);
+    const fade = 1 - p;
+    const rgb = { hammer: '255,190,120', star: '255,235,130', charge: '200,150,255', shield: '120,255,230' }[e.item];
+    c.globalAlpha = 1;
+    glow(x, y, s * (0.8 + p * 1.2), rgb, fade * 0.7);
+    c.strokeStyle = `rgba(${rgb},${fade})`;
+    c.lineWidth = 6 * fade + 1;
+    const r = e.item === 'hammer' ? 1.6 : e.item === 'shield' ? 2.6 : 0.8;
+    ellipse(x, y, s * r * (0.3 + 0.7 * Math.min(1, p * 2.4)), s * r * 0.6 * (0.3 + 0.7 * Math.min(1, p * 2.4)))(c);
+    c.stroke();
+    if (e.item !== 'hammer') return;
+    const swing = Math.min(1, p * 4);
+    c.save();
+    c.globalAlpha = Math.min(1, fade * 2.5);
+    c.translate(x + s * 0.5, y - s * 0.2);
+    c.rotate(0.9 - swing * 1.7);
+    solid(c, (k) => { k.beginPath(); k.roundRect(-s * 0.08, -s * 1.1, s * 0.16, s * 1.05, s * 0.08); }, ['#fff3da', '#d79a58', '#7c4a20'], [-s * 0.08, -s * 1.1, s * 0.16, s * 1.05], 2);
+    solid(c, (k) => { k.beginPath(); k.roundRect(-s * 0.48, -s * 1.38, s * 0.96, s * 0.5, s * 0.16); }, ['#ffd2b0', '#ff6a86', '#8d2250'], [-s * 0.48, -s * 1.38, s * 0.96, s * 0.5], 3);
+    for (const dx of [-0.3, 0, 0.3]) pearl(c, dx * s, -s * 1.13, s * 0.085);
+    c.restore();
+    if (p > 0.22)
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * TAU;
+        const d = s * (0.4 + (p - 0.22) * 2.4);
+        solid(c, ellipse(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.6, s * 0.09 * fade + 1, s * 0.07 * fade + 1), ['#fff', '#b8e3df', '#27506e'], [x + Math.cos(a) * d - 6, y + Math.sin(a) * d * 0.6 - 5, 12, 10], 0);
+      }
+  }
+
+  /** Cá Voi Xanh bơi ngang màn hình, kéo theo sóng và bọt. */
+  function drawWhale(p: number) {
+    const L = Math.min(W * 0.92, 420);
+    const x = -L * 0.65 + (W + L * 1.3) * p;
+    const y = geo.laneTop + (geo.boardTop - geo.laneTop) * 0.72 + Math.sin(p * 9) * 12;
+    const wave = Math.sin(p * 26);
+    c.fillStyle = `rgba(40,150,230,${0.3 * Math.sin(Math.PI * p)})`;
+    c.fillRect(0, 0, W, H);
+    // sóng quét phía trước đầu
+    c.strokeStyle = `rgba(220,255,255,${0.75 * (1 - p * 0.6)})`;
+    for (let i = 0; i < 3; i++) {
+      c.lineWidth = 8 - i * 2;
+      c.beginPath();
+      c.arc(x + L * (0.3 + i * 0.09), y, L * (0.2 + i * 0.09), -1.1, 1.1);
+      c.stroke();
+    }
+    c.save();
+    c.translate(x, y);
+    c.scale(L / 300, L / 300);
+    contactShadow(c, 0, 92, 130, 26, 0.3);
+    const skin = ['#bfe9ff', '#2f86d6', '#123a7c'] as const;
+    // đuôi
+    for (const side of [-1, 1])
+      solid(c, ellipse(-150, side * 22 + wave * 14 - 6, 36, 15, side * 0.7 + wave * 0.12), skin, [-186, -44 + wave * 14, 72, 76], 3);
+    solid(c, (k) => {
+      k.beginPath();
+      k.moveTo(-145, wave * 14 - 14);
+      k.bezierCurveTo(-90, -28, -40, -76, 50, -68);
+      k.bezierCurveTo(125, -60, 156, -26, 150, 6);
+      k.bezierCurveTo(146, 46, 90, 66, 20, 62);
+      k.bezierCurveTo(-55, 58, -100, 22, -145, wave * 14 + 6);
+      k.closePath();
+    }, skin, [-145, -76, 300, 142], 8);
+    // bụng sáng
+    solid(c, (k) => {
+      k.beginPath();
+      k.moveTo(147, 14);
+      k.bezierCurveTo(128, 56, 60, 64, -10, 58);
+      k.bezierCurveTo(-50, 52, -76, 34, -98, 18);
+      k.bezierCurveTo(-20, 34, 80, 34, 147, 14);
+    }, ['#ffffff', '#d9f4ff', '#7fb8dc'], [-98, 14, 245, 50], 0);
+    c.strokeStyle = 'rgba(30,90,150,.35)';
+    c.lineWidth = 3;
+    for (let i = 0; i < 4; i++) {
+      c.beginPath();
+      c.moveTo(130 - i * 8, 26 + i * 8);
+      c.quadraticCurveTo(70, 34 + i * 9, 0, 30 + i * 8);
+      c.stroke();
+    }
+    solid(c, ellipse(20, 58, 44, 17, 0.55 + wave * 0.15), skin, [-24, 41, 88, 34], 3);
+    gloss(c, 40, -46, 58, 13, -0.05);
+    // mắt và má
+    solid(c, ellipse(105, -8, 11, 12), ['#fff', '#eaf6ff', '#a9cbe0'], [94, -20, 22, 24], 0);
+    solid(c, ellipse(107, -6, 7, 8), ['#41608c', '#132a4c', '#07162c'], [100, -14, 14, 16], 0);
+    pearl(c, 104, -10, 2.6);
+    c.fillStyle = 'rgba(255,120,170,.45)';
+    ellipse(100, 14, 12, 7)(c);
+    c.fill();
+    // cột nước
+    for (let i = 0; i < 9; i++) pearl(c, 70 + Math.sin(i * 2) * (6 + i * 3), -74 - i * 8 - wave * 4, 6 - i * 0.5);
+    c.restore();
+    for (let i = 0; i < 26; i++) {
+      const bx = x - L * 0.45 - ((i * 47) % 260);
+      const by = y + Math.sin(i * 1.7 + p * 14) * 60;
+      pearl(c, bx, by, 2 + (i % 4) * 1.4);
+    }
   }
 
   function drawGate(battle: Battle, now: number) {
@@ -1022,7 +1161,7 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     if (dead || !W || !H) return;
     const ms = performance.now();
     const now = ms / 1000;
-    const key = `${W}x${H}:${battle.level.id}:${battle.cells.map((cell) => cell.type[0]).join('')}`;
+    const key = `${W}x${H}:${getSave().equippedBoardSkin}:${battle.level.id}:${battle.cells.map((cell) => cell.type[0]).join('')}`;
     if (key !== stillKey) {
       const [el, k] = surface(W, H, dpr);
       drawStill(k, battle);
@@ -1128,6 +1267,8 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     cellAt,
     cellPos,
     toWorld,
+    /** Toạ độ thế giới → điểm trên canvas. */
+    project: (x: number, y: number) => ({ x: sx(x, y), y: sy(y) }),
     /** Toạ độ y của đỉnh bàn, để DOM đặt nút bỏ qua hướng dẫn. */
     boardRect: () => ({ left: sx(0, 0), right: sx(COLS, 0), top: geo.boardTop }),
     push(event: BattleEvent) {

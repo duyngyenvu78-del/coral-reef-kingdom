@@ -1,11 +1,13 @@
 // Mô phỏng 25 màn và Vực Thẳm bằng đúng engine của game.
 // Dùng: node scripts/battle-sim.mjs [số_lượt]
-import { starsFor } from '../src/game/reefEngine.ts';
+import { applyItem, createBattle, startWave, starsFor, step, summon, whaleRescue } from '../src/game/reefEngine.ts';
+import { MAX_LEVEL, upgradeCost, ITEM_PRICES, SKINS } from '../src/game/shopCatalog.ts';
+import { settle } from '../src/game/rewards.ts';
 import { ENDLESS, LEVELS } from '../src/game/reefWaves.ts';
 import { play } from './bots.mjs';
 
 const RUNS = Number(process.argv[2] ?? 30);
-const LIMIT = 30000;
+const LIMIT = 60000;
 const started = Date.now();
 const seed = (run) => run * 7919 + 13;
 const pct = (n) => `${Math.round(n * 100)}%`.padStart(4);
@@ -73,6 +75,67 @@ for (const style of ['good', 'casual']) {
 }
 
 const by = (id) => rows.find((r) => r.id === id);
+
+// ── Nâng cấp vĩnh viễn và đặc quyền ProMax ──
+const boost = (lv, perks = false) => ({ levels: { turtle: lv, lobster: lv, octopus: lv, seahorse: lv }, pearlSack: perks, quickStaff: perks });
+const BUILDS = [['Lv.1', boost(1)], ['Lv.5', boost(5)], ['Lv.10', boost(10)], ['Lv.1+perk', boost(1, true)], ['Lv.10+perk', boost(10, true)]];
+let broken = 0;
+function trial(level, style, build, runs, waves = 40) {
+  let wins = 0, hp = 0, earned = 0, reached = [];
+  for (let run = 0; run < runs; run++) {
+    const b = play(level, seed(run), style, waves, build);
+    if (![b.gateHp, b.pearls, b.charge, b.stats.earned, ...b.enemies.map((e) => e.hp)].every(Number.isFinite)) broken++;
+    if (b.phase === 'won') (wins++, (hp += b.gateHp / level.gateHp));
+    earned += b.stats.earned;
+    reached.push(b.wave);
+  }
+  reached.sort((a, c) => a - c);
+  return { rate: wins / runs, hp: wins ? hp / wins : 0, earned: Math.round(earned / runs), median: reached[reached.length >> 1], max: reached.at(-1) };
+}
+console.log('\nNâng cấp (thắng bot giỏi/thường · máu cổng bot giỏi · ngọc kiếm trong trận)');
+const growth = {};
+for (const id of ['1-3', '2-5', '3-5', '5-5']) {
+  const level = LEVELS.find((l) => l.id === id);
+  growth[id] = {};
+  for (const [name, build] of BUILDS) {
+    const good = trial(level, 'good', build, RUNS);
+    const casual = trial(level, 'casual', build, RUNS);
+    growth[id][name] = { good, casual };
+    console.log(`  ${id}  ${name.padEnd(10)} ${pct(good.rate)}/${pct(casual.rate)}   cổng ${pct(good.hp)}   ngọc ${good.earned}`);
+  }
+}
+const abyss = {};
+for (const [name, build] of BUILDS) {
+  abyss[name] = trial(ENDLESS, 'good', build, Math.ceil(RUNS / 5));
+  console.log(`  Vực  ${name.padEnd(10)} trung vị ${abyss[name].median} sóng, cao nhất ${abyss[name].max}`);
+}
+
+// Đạo cụ và Cá Voi Xanh chạy giữa trận không sinh NaN / kẹt.
+const smoke = createBattle(LEVELS.find((l) => l.id === '2-5'), 5, false, boost(10, true));
+for (let i = 0; i < 6; i++) summon(smoke);
+startWave(smoke);
+for (let i = 0; i < 300; i++) step(smoke, 1 / 30);
+const used = ['charge', 'star', 'hammer'].map((item) => applyItem(smoke, item, { cell: smoke.cells.findIndex((c) => c.unit), x: smoke.enemies[0]?.x, y: smoke.enemies[0]?.y }));
+smoke.gateHp = 0;
+step(smoke, 1 / 30);
+const rescued = whaleRescue(smoke) && smoke.phase === 'battle' && smoke.gateHp === Math.round(smoke.level.gateHp * 0.4) && !whaleRescue(smoke);
+for (let i = 0; i < 3000 && smoke.phase === 'battle'; i++) step(smoke, 1 / 30);
+const itemsOk = used.every(Boolean) && rescued && Number.isFinite(smoke.gateHp) && smoke.enemies.every((e) => Number.isFinite(e.hp));
+
+// ── Thu nhập thật để đối chiếu giá Shop (thắng lần đầu, sao lấy theo bot giỏi) ──
+let wallet = { pearls: 120, shells: 5, stars: {}, chapterClearCount: {}, unlockedStage: '1-1', ftueDone: false };
+console.log('\nVí cộng dồn (khởi đầu 120 ngọc, 5 vỏ sò; chưa tính video, nhiệm vụ)');
+const after = {};
+for (const r of rows.slice(0, 15)) {
+  const stars = r.good.wins ? Math.round(r.good.stars / r.good.wins) : 1;
+  wallet = { ...wallet, ...settle(wallet, r.id, true, stars).patch };
+  after[r.id] = { pearls: wallet.pearls, shells: wallet.shells };
+  if (['1-2', '1-3', '1-5', '2-5', '3-5'].includes(r.id)) console.log(`  sau ${r.id}: ${wallet.pearls} ngọc, ${wallet.shells} vỏ sò`);
+}
+let total = { pearls: 0, shells: 0 };
+for (let lv = 1; lv < MAX_LEVEL; lv++) (total.pearls += upgradeCost(lv).pearls), (total.shells += upgradeCost(lv).shells);
+console.log(`  nâng 1 quân lên Lv.10: ${total.pearls} ngọc + ${total.shells} vỏ sò`);
+const firstSkin = Math.min(...SKINS.filter((s) => s.price).map((s) => s.price.amount));
 const chapter = (n, style) => rows.filter((r) => r.id.startsWith(`${n}-`)).reduce((sum, r) => sum + r[style].rate, 0) / 5;
 const averages = [1, 2, 3, 4, 5].map((n) => chapter(n, 'casual'));
 console.log(`\nTỷ lệ thắng trung bình theo chương (bot thường): ${averages.map((a, i) => `Ch${i + 1} ${pct(a).trim()}`).join(' → ')}`);
@@ -87,7 +150,12 @@ const checks = [
   ['Boss: thiếu Tôm Hùm hoặc Mực thì khó hơn rõ (ít nhất một bên giảm ≥20%)', BOSSES.every((id) => by(id).good.rate - Math.min(by(id).lobster, by(id).octopus) >= 0.19)],
   ['Vực Thẳm: bot giỏi vượt được 20 sóng, và không ai chơi được tới 40', endless.good.median >= 20 && endless.good.max < 40],
   ['0 trận bị kẹt', stuck === 0],
-  [`chạy xong trong 30s (${((Date.now() - started) / 1000).toFixed(1)}s)`, Date.now() - started < LIMIT],
+  ['Lv.1 cho kết quả y như trước khi có nâng cấp', ['1-3', '2-5', '3-5', '5-5'].every((id) => growth[id]['Lv.1'].good.rate === by(id).good.rate && growth[id]['Lv.1'].casual.rate === by(id).casual.rate)],
+  ['Lv.10 mạnh hơn Lv.1 (không màn nào yếu đi quá 7%, cổng/sóng cao hơn)', ['1-3', '2-5', '3-5', '5-5'].every((id) => growth[id]['Lv.10'].good.rate >= growth[id]['Lv.1'].good.rate - 0.07 && growth[id]['Lv.10'].casual.rate >= growth[id]['Lv.1'].casual.rate - 0.07) && abyss['Lv.10'].median > abyss['Lv.1'].median && abyss['Lv.10'].max < 40],
+  ['đặc quyền ProMax chạy đúng, không NaN', broken === 0 && growth['1-3']['Lv.1+perk'].good.earned >= growth['1-3']['Lv.1'].good.earned],
+  ['đạo cụ + Cá Voi Xanh giữa trận không lỗi', itemsOk],
+  ['sau 3 màn đầu mua được đạo cụ đầu và skin đầu', after['1-3'].pearls >= ITEM_PRICES.charge[0].price.amount && after['1-3'].shells >= firstSkin && after['1-3'].shells >= SKINS.find((s) => s.id === 'pearlBay').price.amount],
+  [`chạy xong trong 60s (${((Date.now() - started) / 1000).toFixed(1)}s)`, Date.now() - started < LIMIT],
 ];
 console.log('');
 for (const [name, ok] of checks) console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`);

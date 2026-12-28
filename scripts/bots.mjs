@@ -57,8 +57,8 @@ const PRIORITY = [
  * casual: ghép và triệu hồi, không xếp, không dùng chiêu, không lau mực, chọn thẻ ngẫu nhiên.
  * nomerge: chỉ triệu hồi.
  */
-export function play(level, seed, style, maxWaves = 20) {
-  const b = createBattle(level, seed);
+export function play(level, seed, style, maxWaves = 20, boost) {
+  const b = createBattle(level, seed, false, boost);
   let think = 0;
   for (let tick = 0; tick < 20 * 60 * 40; tick++) {
     b.events.length = 0;

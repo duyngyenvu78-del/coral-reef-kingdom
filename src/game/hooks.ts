@@ -1,11 +1,9 @@
-/** Chỗ cắm cho Prompt 4. Chưa truyền hook nào thì không hiện nút nào. */
-import type { Battle } from './reefTypes.ts';
-
+/** Điểm nối giữa trận đấu và quảng cáo tự nguyện. Trả về true khi người chơi đã xem hết video. */
 export interface BattleHooks {
-  /** Thua trận: trả về true nếu người chơi được cứu (rồi gọi revive). */
-  offerRevive?: (battle: Battle) => Promise<boolean>;
+  /** Thua trận: Cá Voi Xanh cứu nguy (rồi gọi whaleRescue). */
+  offerRevive: () => Promise<boolean>;
   /** Đổi 3 thẻ Chúc Phúc (rồi gọi rerollBlessings). */
-  offerReroll?: (battle: Battle) => Promise<boolean>;
+  offerReroll: () => Promise<boolean>;
   /** Nhân đôi phần thưởng cuối màn. */
-  offerDoubleReward?: () => Promise<boolean>;
+  offerDoubleReward: () => Promise<boolean>;
 }

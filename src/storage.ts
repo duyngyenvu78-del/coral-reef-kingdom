@@ -1,8 +1,10 @@
+import type { DailyMissions, MissionId } from './game/missions.ts';
+import { ITEM_IDS, MAX_LEVEL, isFreeSkin, skinById, type BoardSkin, type FxSkin, type ItemId, type SkinKind, type UnitSkin } from './game/shopCatalog.ts';
 import { isActiveBattle, type ActiveBattle } from './game/snapshot.ts';
 import { isLocale, type Locale } from './i18n/types.ts';
 
 export interface Save {
-  version: 3;
+  version: 4;
   localeMode: 'auto' | 'manual';
   manualLocale: Locale | null;
   detectedCountry: string;
@@ -14,11 +16,22 @@ export interface Save {
   unlockedStage: string;
   stars: Record<string, number>;
   ftueDone: boolean;
-  // Móc nối cho Prompt 3–4.
   bestEndlessWave: number;
   chapterClearCount: Record<string, number>;
   unitUpgrades: Record<string, number>;
-  unlockedSkinIds: string[];
+  consumables: Record<ItemId, number>;
+  ownedSkinIds: string[];
+  equippedBoardSkin: BoardSkin;
+  equippedUnitSkin: UnitSkin;
+  equippedMergeFx: FxSkin;
+  noAds: boolean;
+  perks: { pearlSack: boolean; quickStaff: boolean; abyssStarter: boolean };
+  dailyMissions: DailyMissions | null;
+  /** Số video đã xem trong ngày, theo vị trí đặt. */
+  adDailyCounts: { date: string; counts: Record<string, number> };
+  skinAdProgress: Record<string, number>;
+  /** Skin đủ tiền mua mà người chơi đã thấy trong Shop: không chấm báo lại. */
+  seenOffers: string[];
   /** Trận đang dở, để "Chơi tiếp" nối lại đúng đợt sóng. */
   activeBattle: ActiveBattle | null;
 }
@@ -26,7 +39,7 @@ export interface Save {
 const KEY = 'crk.save';
 
 export const defaultSave = (): Save => ({
-  version: 3,
+  version: 4,
   localeMode: 'auto',
   manualLocale: null,
   detectedCountry: '',
@@ -40,7 +53,17 @@ export const defaultSave = (): Save => ({
   bestEndlessWave: 0,
   chapterClearCount: {},
   unitUpgrades: {},
-  unlockedSkinIds: [],
+  consumables: { hammer: 0, star: 0, charge: 0, shield: 0 },
+  ownedSkinIds: [],
+  equippedBoardSkin: 'sunrise',
+  equippedUnitSkin: 'ocean',
+  equippedMergeFx: 'bubble',
+  noAds: false,
+  perks: { pearlSack: false, quickStaff: false, abyssStarter: false },
+  dailyMissions: null,
+  adDailyCounts: { date: '', counts: {} },
+  skinAdProgress: {},
+  seenOffers: [],
   activeBattle: null,
 });
 
@@ -54,14 +77,33 @@ const counts = (v: unknown, max = Infinity) => {
   return out;
 };
 
-/** Chỉ nhận đúng kiểu; trường hỏng quay về mặc định. Bản lưu v1/v2 được nâng lên v3, giữ nguyên dữ liệu cũ. */
+const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+const record = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+
+/** Skin đang đeo phải đúng loại và đã sở hữu, không thì về mặc định. */
+function equipped<T extends string>(v: unknown, kind: SkinKind, owned: string[], fallback: T): T {
+  const skin = typeof v === 'string' ? skinById(v) : undefined;
+  return skin && skin.kind === kind && (isFreeSkin(skin) || owned.includes(skin.id)) ? (v as T) : fallback;
+}
+
+function missions(v: unknown): DailyMissions | null {
+  const m = record(v);
+  if (typeof m.date !== 'string') return null;
+  return { date: m.date, ids: strings(m.ids) as MissionId[], progress: counts(m.progress), claimed: strings(m.claimed) as MissionId[], chest: flag(m.chest, false) };
+}
+
+/** Chỉ nhận đúng kiểu; trường hỏng quay về mặc định. Bản lưu v1–v3 được nâng lên v4, giữ nguyên dữ liệu cũ. */
 export function sanitize(raw: unknown): Save {
   const d = defaultSave();
   if (!raw || typeof raw !== 'object') return d;
   const s = raw as Record<string, unknown>;
   const manual = typeof s.manualLocale === 'string' && isLocale(s.manualLocale) ? s.manualLocale : null;
+  const owned = [...new Set([...strings(s.ownedSkinIds), ...strings(s.unlockedSkinIds)])];
+  const consumables = record(s.consumables);
+  const perks = record(s.perks);
+  const ads = record(s.adDailyCounts);
   return {
-    version: 3,
+    version: 4,
     localeMode: s.localeMode === 'manual' && manual ? 'manual' : 'auto',
     manualLocale: manual,
     detectedCountry: typeof s.detectedCountry === 'string' && /^[A-Z]{2}$/.test(s.detectedCountry) ? s.detectedCountry : '',
@@ -74,8 +116,18 @@ export function sanitize(raw: unknown): Save {
     ftueDone: flag(s.ftueDone, d.ftueDone),
     bestEndlessWave: count(s.bestEndlessWave, 0),
     chapterClearCount: counts(s.chapterClearCount),
-    unitUpgrades: counts(s.unitUpgrades),
-    unlockedSkinIds: Array.isArray(s.unlockedSkinIds) ? s.unlockedSkinIds.filter((x): x is string => typeof x === 'string') : [],
+    unitUpgrades: counts(s.unitUpgrades, MAX_LEVEL),
+    consumables: Object.fromEntries(ITEM_IDS.map((id) => [id, count(consumables[id], 0)])) as Save['consumables'],
+    ownedSkinIds: owned,
+    equippedBoardSkin: equipped(s.equippedBoardSkin, 'board', owned, d.equippedBoardSkin),
+    equippedUnitSkin: equipped(s.equippedUnitSkin, 'unit', owned, d.equippedUnitSkin),
+    equippedMergeFx: equipped(s.equippedMergeFx, 'fx', owned, d.equippedMergeFx),
+    noAds: flag(s.noAds, false),
+    perks: { pearlSack: flag(perks.pearlSack, false), quickStaff: flag(perks.quickStaff, false), abyssStarter: flag(perks.abyssStarter, false) },
+    dailyMissions: missions(s.dailyMissions),
+    adDailyCounts: { date: typeof ads.date === 'string' ? ads.date : '', counts: counts(ads.counts) },
+    skinAdProgress: counts(s.skinAdProgress),
+    seenOffers: strings(s.seenOffers),
     activeBattle: isActiveBattle(s.activeBattle) ? s.activeBattle : null,
   };
 }

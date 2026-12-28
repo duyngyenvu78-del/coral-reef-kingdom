@@ -342,7 +342,7 @@ const PAINTERS: Record<UnitId, (c: Ctx, t: number) => void> = { turtle, lobster,
 export const paintUnit = (c: Ctx, id: UnitId, t: number) => PAINTERS[id](c, t);
 
 /** Vẽ một thủ lĩnh, đáy tại (x, y), rộng cỡ `size`; có nhịp thở và bơi nhún. */
-export function drawUnit(c: Ctx, id: UnitId, x: number, y: number, size: number, t: number, sprite?: HTMLImageElement) {
+export function drawUnit(c: Ctx, id: UnitId, x: number, y: number, size: number, t: number, sprite?: HTMLImageElement, custom?: (c: Ctx, t: number) => void) {
   const phase = UNIT_IDS.indexOf(id) * 1.7;
   const bob = Math.sin(t * 1.8 + phase);
   const breathe = Math.sin(t * 2.6 + phase) * 0.022;
@@ -351,7 +351,8 @@ export function drawUnit(c: Ctx, id: UnitId, x: number, y: number, size: number,
   c.save();
   c.translate(x, y - lift);
   c.scale((size / 100) * (1 + breathe), (size / 100) * (1 - breathe));
-  if (sprite) c.drawImage(sprite, -50, -100, 100, 100);
+  if (custom) custom(c, t + phase);
+  else if (sprite) c.drawImage(sprite, -50, -100, 100, 100);
   else PAINTERS[id](c, t + phase);
   c.restore();
 }
@@ -620,13 +621,6 @@ export function pearlGate(c: Ctx) {
   solid(c, ellipse(0, -46, 30, 10), ['#fff3cf', '#efc271', '#96602f'], [-30, -56, 60, 20]);
   pearl(c, GATE_PEARL[0], GATE_PEARL[1], 26);
 }
-
-/** Vị trí chừa sẵn (so với chân cổng) để Prompt 4 bật sáng công trình. */
-export const BUILDING_SLOTS = {
-  lighthouse: [-166, -92],
-  anemoneGarden: [164, -84],
-  palace: [0, -188],
-} as const satisfies Record<string, readonly [number, number]>;
 
 // ───────────────────────── Đế huy hiệu và phụ kiện theo cấp ─────────────────────────
 

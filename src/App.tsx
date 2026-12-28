@@ -5,6 +5,7 @@ import { MapScreen } from './screens/MapScreen.tsx';
 import { SplashScreen } from './screens/SplashScreen.tsx';
 import { TitleScreen } from './screens/TitleScreen.tsx';
 import { getSave, updateSave } from './storage.ts';
+import { AdOverlay } from './ui/AdOverlay.tsx';
 
 type Screen = { name: 'splash' | 'title' | 'map' } | { name: 'battle'; stage: string; run: number; resume: boolean };
 
@@ -52,6 +53,7 @@ export function App() {
         {screen.name === 'title' && <TitleScreen onPlay={play} onMap={toMap} onReplay={replay} />}
         {screen.name === 'map' && <MapScreen onBack={toTitle} onPlay={play} onReplay={replay} />}
         {screen.name === 'battle' && <BattleScreen key={screen.run} stage={screen.stage} resume={screen.resume} onPlay={play} onMap={toMap} />}
+        <AdOverlay />
         {wiping && (
           <div className="wipe" aria-hidden="true">
             {BUBBLES.map((style, i) => (

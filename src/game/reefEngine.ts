@@ -3,10 +3,11 @@ import { mulberry } from './random.ts';
 import { BLESSING, offerBlessings, synergiesOf } from './reefBlessings.ts';
 import {
   CELLS, COLS, GATE_Y, MAX_TIER, ROWS, SPAWN_Y,
-  type Battle, type BlessingId, type Enemy, type EnemyKind, type Level, type SkillId, type Tier, type Unit, type UnitKind,
+  type Battle, type BlessingId, type Boost, type Enemy, type EnemyKind, type Level, type SkillId, type Tier, type Unit, type UnitKind,
 } from './reefTypes.ts';
 import { ARMOR_FACTOR, BOSS_ARMOR, BOSS_SHELL, BOSS_SHIELD_REGEN, ENEMY_SPECS, LOBSTER_BREAK, PLATE_FACTOR, TIER_POWER, UNIT_SPECS } from './reefUnits.ts';
 import { endlessScale, waveSpawns } from './reefWaves.ts';
+import { upgradeFactor, type ItemId } from './shopCatalog.ts';
 
 export const BASE_COST = 10;
 const COST_STEP = 0.7;
@@ -23,7 +24,7 @@ export function attachRng(b: Battle) {
 
 export const cellCenter = (i: number) => ({ x: (i % COLS) + 0.5, y: Math.floor(i / COLS) + 0.5 });
 export const maxHpOf = (b: Battle, u: Pick<Unit, 'kind' | 'tier'>) =>
-  Math.round(UNIT_SPECS[u.kind].hp * TIER_POWER[u.tier] * (1 + 0.25 * count(b, 'coralArmor')));
+  Math.round(UNIT_SPECS[u.kind].hp * TIER_POWER[u.tier] * upgradeFactor(b.boost.levels[u.kind]) * (1 + 0.25 * count(b, 'coralArmor')));
 const count = (b: Battle, id: BlessingId) => b.blessings.filter((x) => x === id).length;
 const has = (b: Battle, id: BlessingId) => b.blessings.includes(id);
 
@@ -38,7 +39,9 @@ function makeUnit(b: Battle, kind: UnitKind, tier: Tier): Unit {
 const FTUE_PARTNER = 1 * COLS + 2;
 const FTUE_DROP = 1 * COLS + 1;
 
-export function createBattle(level: Level, seed = 1, ftue = false): Battle {
+const NO_BOOST: Boost = { levels: {}, pearlSack: false, quickStaff: false };
+
+export function createBattle(level: Level, seed = 1, ftue = false, boost: Boost = NO_BOOST): Battle {
   const b: Battle = {
     level,
     phase: 'prep',
@@ -70,6 +73,10 @@ export function createBattle(level: Level, seed = 1, ftue = false): Battle {
     seen: [],
     pulseIn: 10,
     scripted: null,
+    boost,
+    whaled: false,
+    rerolled: -1,
+    paid: 0,
   };
   attachRng(b);
   if (ftue) {
@@ -172,7 +179,7 @@ export function drop(b: Battle, from: number, to: number): 'merged' | 'swapped' 
     c.unit = makeUnit(b, c.unit!.kind, tier);
     a.unit = null;
     b.stats.merges++;
-    gainCharge(b, 25 + tier * 2);
+    gainCharge(b, (25 + tier * 2) * (b.boost.quickStaff ? 1.15 : 1));
     b.events.push({ type: 'merge', cell: to, tier });
     return 'merged';
   }
@@ -259,7 +266,7 @@ function applySlow(e: Enemy, power: number, time: number) {
 }
 
 /** Đang còn giáp đá (quái thường) hoặc giáp pha 1 (Boss 5-5). */
-export const isArmored = (e: Enemy) => ENEMY_SPECS[e.kind].armored && !(e.kind === 'ancient' && e.phase === 2);
+export const isArmored = (e: Enemy) => ENEMY_SPECS[e.kind].armored && !e.cracked && !(e.kind === 'ancient' && e.phase === 2);
 
 /** Vực Thẳm càng sâu, quái càng khó bị đẩy lùi, đóng băng và hút (tránh giam cầm vô hạn). */
 const control = (b: Battle) => (b.level.endless ? 1 / (1 + 0.18 * b.wave) : 1);
@@ -310,8 +317,12 @@ function hurt(b: Battle, e: Enemy, amount: number, source: UnitKind | 'skill') {
   if (value <= 0) return;
   e.hp -= value;
   b.events.push({ type: 'damage', x: e.x, y: e.y, amount: value, crit: crit || heavy });
-  // Boss 5-5 (và Boss biến dị) sang pha 2 khi dưới nửa máu.
-  if (spec.boss && (e.kind === 'ancient' || e.mutant) && e.phase === 1 && e.hp > 0 && e.hp < e.maxHp * 0.5) {
+  checkPhase(b, e);
+}
+
+/** Boss 5-5 (và Boss biến dị) sang pha 2 khi dưới nửa máu. */
+function checkPhase(b: Battle, e: Enemy) {
+  if (ENEMY_SPECS[e.kind].boss && (e.kind === 'ancient' || e.mutant) && e.phase === 1 && e.hp > 0 && e.hp < e.maxHp * 0.5) {
     e.phase = 2;
     e.guard = 1.5;
     e.freeze = 1.5;
@@ -325,7 +336,7 @@ function attack(b: Battle, i: number, u: Unit): boolean {
   const spec = UNIT_SPECS[u.kind];
   const power = TIER_POWER[u.tier];
   const { x, y } = cellCenter(i);
-  const damage = spec.damage * power;
+  const damage = spec.damage * power * upgradeFactor(b.boost.levels[u.kind]);
   const tide = tideBonus(b, u.kind);
   const synergies = synergiesOf(b.blessings);
 
@@ -554,12 +565,15 @@ function moveEnemy(b: Battle, e: Enemy, dt: number) {
   e.y = Math.min(GATE_Y, e.y + spec.speed * rush * factor * (charging ? spec.dash! : 1) * enraged * dt);
 }
 
+/** Túi Sò Ngọc: +20% Ngọc Trai từ Vỏ Sò Ngọc. */
+const shellYield = (b: Battle, pearls: number) => (b.boost.pearlSack ? Math.ceil(pearls * 1.2) : pearls);
+
 function endWave(b: Battle) {
   b.wave++;
   let bonus = 8 + b.wave * 3;
   b.cells.forEach((c, i) => {
     if (c.type === 'shell_econ') {
-      const pearls = (8 + Math.min(b.wave, 12) * 2) * (has(b, 'twinShell') ? 2 : 1);
+      const pearls = shellYield(b, (8 + Math.min(b.wave, 12) * 2) * (has(b, 'twinShell') ? 2 : 1));
       bonus += pearls;
       b.events.push({ type: 'econ', cell: i, pearls });
     }
@@ -635,20 +649,93 @@ export function castSkill(b: Battle, skill: SkillId, x: number, y: number): bool
   return true;
 }
 
-// ── Móc nối cho Prompt 4 (chưa có nút nào gọi) ──
-/** Cứu nguy sau khi thua: hồi nửa máu Cổng và chơi lại đợt đang dở. */
-export function revive(b: Battle) {
-  if (b.phase !== 'lost') return false;
-  b.gateHp = Math.round(b.level.gateHp / 2);
-  b.enemies = [];
-  b.queue = [];
+// ── Đạo cụ trong trận ──
+export const HAMMER_RADIUS = 1.6;
+
+/** Kiểm tra trước khi dùng: không có tác dụng thì không tiêu hao. `target` là ô (Sao) hoặc điểm trên sân (Búa). */
+export function applyItem(b: Battle, item: ItemId, target: { cell?: number | null; x?: number; y?: number } = {}): boolean {
+  if (b.phase !== 'prep' && b.phase !== 'battle') return false;
+  const x = target.x ?? COLS / 2;
+  const y = target.y ?? ROWS / 2;
+  if (item === 'charge') {
+    if (b.charge >= 100) return false;
+    b.charge = 100;
+    b.events.push({ type: 'item', item, x, y }, { type: 'charged' });
+    return true;
+  }
+  if (item === 'shield') {
+    if (b.gateHp >= b.level.gateHp) return false;
+    b.gateHp = Math.min(b.level.gateHp, b.gateHp + Math.round(b.level.gateHp * 0.35));
+    b.events.push({ type: 'item', item, x: COLS / 2, y: GATE_Y });
+    return true;
+  }
+  if (item === 'star') {
+    const i = target.cell ?? -1;
+    const cell = b.cells[i];
+    if (!cell?.unit || cell.unit.tier >= MAX_TIER || cell.ink > 0) return false;
+    const tier = (cell.unit.tier + 1) as Tier;
+    cell.unit = makeUnit(b, cell.unit.kind, tier);
+    gainCharge(b, 15);
+    b.events.push({ type: 'evolve', cell: i, tier }, { type: 'item', item, ...cellCenter(i) });
+    return true;
+  }
+  const hit = b.enemies.filter((e) => e.hp > 0 && e.guard <= 0 && dist(e.x, e.y, x, y) <= HAMMER_RADIUS + ENEMY_SPECS[e.kind].size * 0.5);
+  const inked = b.cells.flatMap((c, i) => (c.ink > 0 ? [i] : []));
+  if (!hit.length && !inked.length) return false;
+  for (const i of inked) wipe(b, i);
+  const damage = Math.round((60 + 12 * Math.min(b.wave, 12)) * skillScale(b));
+  for (const e of hit) {
+    // Đập vỡ một lớp giáp: giáp đá, lớp mai riêng, mai Cua Hoàng Đế.
+    if (e.shield > 0) b.events.push({ type: 'shellBreak', x: e.x, y: e.y });
+    else if (isArmored(e)) b.events.push({ type: 'armorBreak', x: e.x, y: e.y });
+    e.shield = 0;
+    e.cracked = true;
+    if (e.kind === 'emperor') e.slow = Math.max(e.slow, 4);
+    // Sát thương chuẩn: bỏ qua mọi giáp.
+    e.hp -= damage;
+    e.hitAt = b.time;
+    b.events.push({ type: 'damage', x: e.x, y: e.y, amount: damage, crit: true });
+    checkPhase(b, e);
+  }
+  b.events.push({ type: 'item', item, x, y });
+  reap(b);
+  return true;
+}
+
+// ── Cứu nguy và đổi thẻ (xem video) ──
+/** Cá Voi Xanh: quét quái thường, đẩy lùi và đánh mạnh Boss, hồi 40% Cổng, đánh tiếp. Mỗi trận một lần. */
+export function whaleRescue(b: Battle) {
+  if (b.phase !== 'lost' || b.whaled) return false;
+  b.whaled = true;
+  b.gateHp = Math.round(b.level.gateHp * 0.4);
+  for (const e of b.enemies) {
+    if (!ENEMY_SPECS[e.kind].boss) {
+      e.hp = 0;
+      continue;
+    }
+    const damage = Math.round(e.maxHp * 0.25);
+    e.shield = 0;
+    e.hp = Math.max(1, e.hp - damage);
+    e.y = Math.max(SPAWN_Y, e.y - 4);
+    b.events.push({ type: 'damage', x: e.x, y: e.y, amount: damage, crit: true });
+    checkPhase(b, e);
+  }
   b.projectiles = [];
-  b.phase = 'prep';
+  // Cho người chơi một nhịp thở trước khi quái còn lại tràn ra.
+  for (const spawned of b.queue) spawned.at += 4;
+  for (const c of b.cells) {
+    c.ink = 0;
+    if (c.unit) Object.assign(c.unit, { down: false, stun: 0, hp: maxHpOf(b, c.unit) });
+  }
+  b.phase = 'battle';
+  b.events.push({ type: 'whale' });
+  reap(b);
   return true;
 }
 
 export function rerollBlessings(b: Battle) {
-  if (b.phase !== 'blessing') return false;
+  if (b.phase !== 'blessing' || b.rerolled === b.wave) return false;
+  b.rerolled = b.wave;
   b.offers = offerBlessings(b.blessings, b.rng, b.level);
   return true;
 }
@@ -683,9 +770,10 @@ export function step(b: Battle, dt: number) {
       b.pulseIn = 10;
       b.cells.forEach((c, i) => {
         if (c.type !== 'shell_econ') return;
-        b.pearls += 3;
-        b.stats.earned += 3;
-        b.events.push({ type: 'econ', cell: i, pearls: 3 });
+        const pearls = shellYield(b, 3);
+        b.pearls += pearls;
+        b.stats.earned += pearls;
+        b.events.push({ type: 'econ', cell: i, pearls });
       });
       coralPulse(b);
     }

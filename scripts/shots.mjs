@@ -25,7 +25,7 @@ await run(OUT, async ({ base, send, evaluate, waitFor, tap, click, shot, step, r
       const root=document.querySelector('.veil')??document.querySelector('.screen');
       for(const el of root.querySelectorAll('button')){const b=el.getBoundingClientRect();
         if(b.width<43.5||b.height<43.5)out.push('nút nhỏ '+el.className+' '+Math.round(b.width)+'x'+Math.round(b.height));
-        if(!el.closest('.voyage,.modal-body')&&(b.left<f.left-1||b.right>f.right+1||b.bottom>f.bottom+1||b.top<f.top-1))out.push('lọt khung '+el.className)}
+        if(!el.closest('.voyage,.modal-body,.shop-tabs')&&(b.left<f.left-1||b.right>f.right+1||b.bottom>f.bottom+1||b.top<f.top-1))out.push('lọt khung '+el.className)}
       for(const el of root.querySelectorAll('.fit')){const k=el.firstElementChild;const r=document.createRange();r.selectNodeContents(k);
         if(k.getBoundingClientRect().width>el.getBoundingClientRect().width+1)out.push('tràn chữ '+k.textContent);
         if(new Set([...r.getClientRects()].map(x=>Math.round(x.top))).size>1)out.push('rớt dòng '+k.textContent)}
@@ -676,7 +676,7 @@ await run(OUT, async ({ base, send, evaluate, waitFor, tap, click, shot, step, r
     await click('[aria-label="Langue"]');
     await click('.btn.lang[lang="de"]');
     const s = await saved();
-    assert(s.version === 3 && s.activeBattle === null && s.pearls === 777 && s.shells === 33 && !s.sound && !s.music && s.manualLocale === 'de' && Array.isArray(s.unlockedSkinIds) && s.bestEndlessWave === 0, JSON.stringify(s));
+    assert(s.version === 4 && s.activeBattle === null && s.pearls === 777 && s.shells === 33 && !s.sound && !s.music && s.manualLocale === 'de' && Array.isArray(s.ownedSkinIds) && s.bestEndlessWave === 0, JSON.stringify(s));
   });
   await step('localStorage bị chặn vẫn chạy', async () => {
     const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `for (const m of ['getItem','setItem','removeItem']) Storage.prototype[m] = () => { throw new Error('blocked') }` });

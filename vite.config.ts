@@ -18,5 +18,10 @@ const localGeo = (): Plugin => {
 
 export default defineConfig({
   plugins: [react(), localGeo()],
-  build: { target: ['es2020', 'safari14'], assetsInlineLimit: 0 },
+  build: {
+    target: ['es2020', 'safari14'],
+    assetsInlineLimit: 0,
+    // Tách React khỏi mã game để trình duyệt cache riêng.
+    rollupOptions: { output: { manualChunks: { react: ['react', 'react-dom', 'react-dom/client'] } } },
+  },
 });

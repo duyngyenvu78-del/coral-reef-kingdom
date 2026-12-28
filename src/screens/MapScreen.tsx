@@ -3,7 +3,12 @@ import { levelById, playableStage } from '../game/reefWaves.ts';
 import { endlessUnlocked } from '../game/rewards.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { FitText } from '../ui/FitText.tsx';
-import { BackIcon, GearIcon, LockIcon } from '../ui/icons.tsx';
+import { BackIcon, GearIcon, LockIcon, MissionIcon } from '../ui/icons.tsx';
+import { BUILDING_BOX, BUILDINGS, paintBuilding, restoredOf } from '../render/kingdom.ts';
+import { DailyMissionsModal } from '../ui/DailyMissionsModal.tsx';
+import { missionDot, Wallet } from '../ui/Meta.tsx';
+import { ShopModal } from '../ui/ShopModal.tsx';
+import { Thumb } from '../ui/Thumb.tsx';
 import { SettingsModal } from '../ui/SettingsModal.tsx';
 import { useSave } from '../ui/useSave.ts';
 
@@ -18,7 +23,8 @@ const order = (stage: string) => {
 export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; onPlay: (stage: string) => void; onReplay: () => void }) {
   const { t } = useI18n();
   const save = useSave();
-  const [settings, setSettings] = useState(false);
+  const [modal, setModal] = useState<'settings' | 'shop' | 'missions' | null>(null);
+  const restored = restoredOf(save.chapterClearCount, save.stars);
   const current = useRef<HTMLButtonElement>(null);
   const unlocked = order(save.unlockedStage);
   const abyss = endlessUnlocked(save);
@@ -37,10 +43,23 @@ export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; on
         <h1 className="screen-title">
           <FitText text={t('map.title')} />
         </h1>
-        <button className="btn icon glass" aria-label={t('btn.settings')} onClick={() => setSettings(true)}>
+        <button className="btn icon glass" aria-label={t('btn.settings')} onClick={() => setModal('settings')}>
           <GearIcon />
         </button>
       </header>
+
+      <div className="mapbar">
+        <Wallet save={save} onAdd={() => setModal('shop')} />
+        <span className="restored" aria-label={t('kingdom.restored', { n: restored.filter(Boolean).length })}>
+          {restored.map((on, i) => (
+            <i key={i} className={on ? 'on' : ''} />
+          ))}
+        </span>
+        <button className="btn icon coral" data-nav="missions" aria-label={t('mission.title')} onClick={() => setModal('missions')}>
+          <MissionIcon />
+          {missionDot(save) && <i className="dot-badge" />}
+        </button>
+      </div>
 
       <nav className="jump">
         {[...CHAPTERS, 6].map((n) => (
@@ -61,6 +80,18 @@ export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; on
                 <span className="chapter-name">
                   <small>{t('chapter.label', { n: chapter })}</small>
                   <FitText text={t(`chapter.${chapter}`)} />
+                </span>
+                <span className={`landmark ${restored[chapter - 1] ? 'lit' : ''}`} data-landmark={BUILDINGS[chapter - 1]}>
+                  <Thumb
+                    id={BUILDINGS[chapter - 1]}
+                    draw={(c, w, h) => {
+                      const box = BUILDING_BOX[BUILDINGS[chapter - 1]];
+                      const k = Math.min(w / (box.w + 16), h / (box.h + 24));
+                      c.translate(w / 2, h - 8 * k - 1);
+                      c.scale(k, k);
+                      paintBuilding(c, BUILDINGS[chapter - 1]);
+                    }}
+                  />
                 </span>
                 {open ? (
                   <span className="tally">★ {total}/15</span>
@@ -118,7 +149,9 @@ export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; on
         </section>
       </div>
 
-      {settings && <SettingsModal onClose={() => setSettings(false)} onReplay={onReplay} />}
+      {modal === 'settings' && <SettingsModal onClose={() => setModal(null)} onReplay={onReplay} />}
+      {modal === 'shop' && <ShopModal onClose={() => setModal(null)} />}
+      {modal === 'missions' && <DailyMissionsModal onClose={() => setModal(null)} />}
     </main>
   );
 }

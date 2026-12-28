@@ -65,7 +65,7 @@ function unlock() {
 export type Sfx =
   | 'tap' | 'bubble' | 'summon' | 'merge' | 'hammer' | 'ink' | 'ray' | 'charged' | 'vortex' | 'shield'
   | 'card' | 'win' | 'lose' | 'deny' | 'coin' | 'zap' | 'gate'
-  | 'armor' | 'wipe' | 'current' | 'phase' | 'synergy' | 'milestone' | 'splat';
+  | 'armor' | 'wipe' | 'current' | 'phase' | 'synergy' | 'milestone' | 'splat' | 'whale';
 
 /** [tần số đầu, cuối, trễ, độ dài, âm lượng, dạng sóng] */
 type Note = [number, number, number, number, number, OscillatorType?];
@@ -99,6 +99,8 @@ const SOUNDS: Record<Sfx, Note[]> = {
   synergy: [[523, 523, 0, 0.6, 0.1, 'triangle'], [659, 659, 0, 0.6, 0.09, 'triangle'], [784, 784, 0, 0.6, 0.09, 'triangle'], [1047, 1568, 0.14, 0.5, 0.08]],
   milestone: [[392, 392, 0, 0.18, 0.14, 'triangle'], [587, 587, 0.12, 0.18, 0.13, 'triangle'], [784, 1175, 0.24, 0.55, 0.14, 'triangle']],
   splat: [[240, 70, 0, 0.22, 0.14], [160, 50, 0.07, 0.2, 0.1]],
+  // tiếng cá voi ngân và sóng biển sâu
+  whale: [[180, 420, 0, 1.1, 0.2], [420, 150, 0.9, 1.3, 0.18], [62, 48, 0, 2.6, 0.2, 'triangle'], [300, 700, 1.7, 0.8, 0.08, 'triangle']],
 };
 
 const last = new Map<Sfx, number>();

@@ -155,3 +155,15 @@ export const CrackIcon = () => (
   </Icon>
 );
 export const TagIcon = ({ tag }: { tag: keyof typeof TAG_PATHS }) => <Icon>{TAG_PATHS[tag]}</Icon>;
+export const VideoIcon = () => (
+  <Icon>
+    <rect x="3" y="6" width="13" height="12" rx="3" fill="currentColor" />
+    <path d="m16 10 5-3v10l-5-3z" fill="currentColor" />
+  </Icon>
+);
+export const MissionIcon = () => (
+  <Icon>
+    <rect x="5" y="5" width="14" height="16" rx="2.5" />
+    <path d="M9 5V3.500h6V5M8.500 11l1.500 1.500 2.500-3M8.500 17h7M15 11.500h1" />
+  </Icon>
+);

@@ -4,9 +4,12 @@
  * Lớp tĩnh được cache offscreen theo devicePixelRatio. Màn đánh dùng battleCanvas.ts.
  */
 import {
-  anemone, brainCoral, BUILDING_SLOTS, contactShadow, CORAL, coralBranch, drawUnit, ellipse,
+  anemone, brainCoral, contactShadow, CORAL, coralBranch, drawUnit, ellipse,
   GATE_GEMS, GATE_PEARL, gloss, pearl, pearlGate, rng, rock, solid, sparkle, type Ctx, type UnitId,
 } from './reefArt.ts';
+import { getSave, subscribeSave } from '../storage.ts';
+import { animateKingdom, paintKingdomBack, restoredOf } from './kingdom.ts';
+import { paintSkinned } from './skins.ts';
 import { getSprite, loadSprites } from './spriteLoader.ts';
 
 export type SceneMode = 'splash' | 'title';
@@ -173,6 +176,10 @@ const LEADERS: [UnitId, number, number, number][] = [
 
 export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, getStage: () => Rect | null) {
   const c = canvas.getContext('2d', { alpha: false })!;
+  const getKingdom = () => restoredOf(getSave().chapterClearCount, getSave().stars);
+  const getSkin = () => getSave().equippedUnitSkin;
+  /** Đỉnh vương miện cao ~310 đơn vị: co lại cho vừa khoảng trống phía trên chân cổng. */
+  const kingdomScale = ({ u, ground }: Layout) => Math.max(0.6, Math.min(1, (ground - stage.y - 6) / (322 * u)));
   let W = 0, H = 0, dpr = 1, raf = 0, dead = false;
   let stage: Rect = { x: 0, y: 0, w: 1, h: 1 };
   let back: Surface, mid: Surface | null = null;
@@ -215,6 +222,16 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
     { y: 0.26, v: 0.012, size: 3.5, n: 12, alpha: 0.3, x: 0.5 },
   ];
 
+  // Đổi skin hoặc thắng thêm chương: dựng lại lớp tĩnh.
+  let looks = `${getKingdom()}${getSkin()}`;
+  const unwatch = subscribeSave(() => {
+    const next = `${getKingdom()}${getSkin()}`;
+    if (next !== looks) {
+      looks = next;
+      rebuild();
+    }
+  });
+
   function rebuild() {
     const box = canvas.getBoundingClientRect();
     // clientWidth không bị ảnh hưởng bởi transform của hiệu ứng chuyển cảnh.
@@ -241,10 +258,13 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
       mc.save();
       mc.translate(cx, ground);
       mc.scale(u, u);
-      for (const [id, [sx, sy]] of Object.entries(BUILDING_SLOTS)) {
-        const sprite = getSprite('buildings', id);
-        if (sprite) mc.drawImage(sprite, sx - 40, sy - 80, 80, 80);
-      }
+      // Công trình chương nằm sau cổng; thu nhỏ nếu vùng trống thấp để đỉnh không chui lên logo.
+      const on = getKingdom();
+      mc.save();
+      const k = kingdomScale(layout);
+      mc.scale(k, k);
+      paintKingdomBack(mc, on);
+      mc.restore();
       rock(mc, -172, -40, 54, 30);
       rock(mc, 174, -34, 50, 28);
       pearlGate(mc);
@@ -320,7 +340,7 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
-    // 4b + 5. ánh ngọc và thủ lĩnh
+    // 4b + 5. công trình sống động, ánh ngọc và thủ lĩnh
     if (mode === 'title') {
       const { u, cx, ground } = titleLayout(stage);
       c.save();
@@ -339,8 +359,17 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
         if (k > 0.5) sparkle(c, x - 2, y - 3, 9 * k, k * 0.9);
       });
       c.restore();
-      for (const [id, dx, dy, size] of LEADERS)
-        drawUnit(c, id, cx + dx * u, ground + dy * u, size * 1.08 * u, t, getSprite('units', id));
+      c.save();
+      c.translate(cx, ground);
+      const k = u * kingdomScale({ u, cx, ground });
+      c.scale(k, k);
+      animateKingdom(c, t, getKingdom());
+      c.restore();
+      const skin = getSkin();
+      for (const [id, dx, dy, size] of LEADERS) {
+        if (skin === 'ocean') drawUnit(c, id, cx + dx * u, ground + dy * u, size * 1.08 * u, t, getSprite('units', id));
+        else drawUnit(c, id, cx + dx * u, ground + dy * u, size * 1.08 * u, t, undefined, (k2, phase) => paintSkinned(k2, id, phase, skin));
+      }
     } else {
       splashShell(t);
     }
@@ -398,6 +427,7 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
     refresh,
     destroy() {
       dead = true;
+      unwatch();
       cancelAnimationFrame(raf);
     },
   };

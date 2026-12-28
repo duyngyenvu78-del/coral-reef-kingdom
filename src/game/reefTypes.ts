@@ -1,4 +1,6 @@
 /** Kiểu dữ liệu của lõi Merge-Defense. Thuần TypeScript, không đụng DOM. */
+import type { ItemId } from './shopCatalog.ts';
+
 export const COLS = 5;
 export const ROWS = 4;
 export const CELLS = COLS * ROWS;
@@ -72,6 +74,8 @@ export interface Enemy {
   mutant: boolean;
   /** Đang bất động và miễn sát thương khi chuyển pha. */
   guard: number;
+  /** Giáp đá đã bị Búa San Hô đập vỡ. */
+  cracked?: boolean;
 }
 
 export interface Projectile {
@@ -121,6 +125,9 @@ export type BattleEvent =
   | { type: 'waveStart' }
   | { type: 'waveClear'; bonus: number }
   | { type: 'blessing'; id: BlessingId }
+  | { type: 'item'; item: ItemId; x: number; y: number }
+  | { type: 'evolve'; cell: number; tier: Tier }
+  | { type: 'whale' }
   | { type: 'won' }
   | { type: 'lost' };
 
@@ -190,4 +197,18 @@ export interface Battle {
   pulseIn: number;
   /** Lần triệu hồi đầu của hướng dẫn: ép ra đúng loại vào đúng ô. */
   scripted: { kind: UnitKind; cell: number } | null;
+  /** Nâng cấp vĩnh viễn và đặc quyền mang vào trận (không lưu trong snapshot). */
+  boost: Boost;
+  /** Đã gọi Cá Voi Xanh trong trận này. */
+  whaled: boolean;
+  /** Đợt đã đổi thẻ Chúc Phúc (mỗi đợt một lần). */
+  rerolled: number;
+  /** Vực Thẳm: số sóng đã trả thưởng (để cứu nguy xong không trả hai lần). */
+  paid: number;
+}
+
+export interface Boost {
+  levels: Partial<Record<UnitKind, number>>;
+  pearlSack: boolean;
+  quickStaff: boolean;
 }

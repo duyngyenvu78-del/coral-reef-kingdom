@@ -1,0 +1,91 @@
+import { useRef, useState } from 'react';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import { SceneCanvas } from '../render/SceneCanvas.tsx';
+import { hasProgress, updateSave } from '../storage.ts';
+import { FitText } from '../ui/FitText.tsx';
+import { GearIcon, GlobeIcon, HelpIcon, MapIcon, PearlIcon, ShellIcon, ShopIcon, SoundIcon, SquadIcon } from '../ui/icons.tsx';
+import { InfoModal, type Info } from '../ui/InfoModal.tsx';
+import { SettingsModal } from '../ui/SettingsModal.tsx';
+import { useSave } from '../ui/useSave.ts';
+
+export const VERSION = 'v0.1';
+
+export function TitleScreen({ onPlay, onMap }: { onPlay: (stage: string) => void; onMap: () => void }) {
+  const { t, locale } = useI18n();
+  const save = useSave();
+  const stage = useRef<HTMLDivElement>(null);
+  const [modal, setModal] = useState<Info | 'settings' | null>(null);
+  const audible = save.sound || save.music;
+  const [chapter] = save.unlockedStage.split('-');
+  const number = (n: number) => n.toLocaleString(locale);
+  const close = () => setModal(null);
+
+  return (
+    <main className="screen title">
+      <SceneCanvas mode="title" stage={stage} />
+      <header className="topbar">
+        <div className="wallet">
+          <span className="pill" title={t('currency.pearls')} aria-label={`${t('currency.pearls')}: ${save.pearls}`}>
+            <PearlIcon />
+            <b>{number(save.pearls)}</b>
+          </span>
+          <span className="pill" title={t('currency.shells')} aria-label={`${t('currency.shells')}: ${save.shells}`}>
+            <ShellIcon />
+            <b>{number(save.shells)}</b>
+          </span>
+        </div>
+        <nav className="tools">
+          <button className="btn icon glass" aria-label={t('btn.sound')} aria-pressed={audible} onClick={() => updateSave({ sound: !audible, music: !audible })}>
+            <SoundIcon on={audible} />
+          </button>
+          <button className="btn icon glass" aria-label={t('btn.language')} onClick={() => setModal('language')}>
+            <GlobeIcon />
+          </button>
+          <button className="btn icon glass" aria-label={t('btn.help')} onClick={() => setModal('help')}>
+            <HelpIcon />
+          </button>
+          <button className="btn icon glass" aria-label={t('btn.settings')} onClick={() => setModal('settings')}>
+            <GearIcon />
+          </button>
+        </nav>
+      </header>
+
+      <div className="logo-block">
+        <h1 className="logo" aria-label={t('app.title')}>
+          <FitText text={t('app.titleTop')} className="logo-top" />
+          <FitText text={t('app.titleMain')} className="logo-main" />
+        </h1>
+        <p className="subtitle">
+          <FitText text={t('app.subtitle')} />
+        </p>
+      </div>
+
+      <div className="stage" ref={stage} />
+
+      <div className="actions">
+        <button className="btn play" onClick={() => onPlay(save.unlockedStage)}>
+          <FitText text={t(hasProgress(save) ? 'title.continue' : 'title.play')} className="play-main" />
+          <FitText text={`${t(`chapter.${chapter}` as 'chapter.1')} · ${save.unlockedStage}`} className="play-sub" />
+        </button>
+        <div className="subrow">
+          <button className="btn teal nav" onClick={onMap}>
+            <MapIcon />
+            <FitText text={t('title.map')} />
+          </button>
+          <button className="btn violet nav" onClick={() => setModal('army')}>
+            <SquadIcon />
+            <FitText text={t('title.army')} />
+          </button>
+          <button className="btn gold nav" onClick={() => setModal('shop')}>
+            <ShopIcon />
+            <FitText text={t('title.shop')} />
+          </button>
+        </div>
+        <span className="version">{VERSION}</span>
+      </div>
+
+      {modal === 'settings' && <SettingsModal onClose={close} />}
+      {modal && modal !== 'settings' && <InfoModal kind={modal} onClose={close} />}
+    </main>
+  );
+}

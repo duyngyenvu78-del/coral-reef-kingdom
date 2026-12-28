@@ -1,0 +1,626 @@
+/**
+ * Nghệ thuật 2.5D vẽ hoàn toàn bằng Canvas 2D: không viền mực, khối được tạo bằng
+ * gradient nguồn sáng trên-trái (~40°), viền phản quang xanh ngọc và bóng tiếp xúc mềm.
+ */
+export type Ctx = CanvasRenderingContext2D;
+type Path = (c: Ctx) => void;
+type Pt = [number, number];
+/** [vùng sáng, màu gốc, vùng tối] */
+export type Tone = readonly [string, string, string];
+
+export const UNIT_IDS = ['turtle', 'lobster', 'octopus', 'seahorse'] as const;
+export type UnitId = (typeof UNIT_IDS)[number];
+
+const TAU = Math.PI * 2;
+export const RIM = 'rgba(140,255,240,.55)';
+
+export const ellipse = (x: number, y: number, rx: number, ry: number, rot = 0): Path => (c) => {
+  c.beginPath();
+  c.ellipse(x, y, rx, ry, rot, 0, TAU);
+};
+
+/** Tô một khối: gradient cầu lệch trên-trái + rim light nước ở mép dưới-phải. */
+export function solid(c: Ctx, path: Path, tone: Tone, box: [number, number, number, number], rim = 3) {
+  const [x, y, w, h] = box;
+  const r = Math.max(w, h);
+  const g = c.createRadialGradient(x + w * 0.3, y + h * 0.22, r * 0.02, x + w * 0.42, y + h * 0.4, r * 0.82);
+  g.addColorStop(0, tone[0]);
+  g.addColorStop(0.45, tone[1]);
+  g.addColorStop(1, tone[2]);
+  path(c);
+  c.fillStyle = g;
+  c.fill();
+  if (rim > 0) {
+    c.save();
+    path(c);
+    c.clip();
+    // Nét vẽ lệch lên trái: chỉ mép dưới-phải còn lại bên trong khối.
+    c.translate(-rim * 0.7, -rim * 0.8);
+    path(c);
+    c.strokeStyle = RIM;
+    c.lineWidth = rim;
+    c.stroke();
+    c.restore();
+  }
+}
+
+export function gloss(c: Ctx, x: number, y: number, rx: number, ry: number, rot = -0.6, alpha = 0.8) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  const g = c.createLinearGradient(0, -ry, 0, ry);
+  g.addColorStop(0, `rgba(255,255,255,${alpha})`);
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g;
+  ellipse(0, 0, rx, ry)(c);
+  c.fill();
+  c.restore();
+}
+
+export function contactShadow(c: Ctx, x: number, y: number, rx: number, ry: number, alpha = 0.34) {
+  c.save();
+  c.translate(x, y);
+  c.scale(1, ry / rx);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, rx);
+  g.addColorStop(0, `rgba(5,45,70,${alpha})`);
+  g.addColorStop(0.6, `rgba(5,45,70,${alpha * 0.55})`);
+  g.addColorStop(1, 'rgba(5,45,70,0)');
+  c.fillStyle = g;
+  c.fillRect(-rx, -rx, rx * 2, rx * 2);
+  c.restore();
+}
+
+/** Đa giác bo mượt thuôn dần dọc theo đường cong (xúc tu, đuôi, thân). */
+function taper(points: Pt[], w0: number, w1: number): Path {
+  const bez = (t: number): Pt => {
+    let p = points;
+    while (p.length > 1) p = p.slice(1).map((q, i) => [p[i][0] + (q[0] - p[i][0]) * t, p[i][1] + (q[1] - p[i][1]) * t]);
+    return p[0];
+  };
+  return (c) => {
+    const N = 22;
+    const left: Pt[] = [];
+    const right: Pt[] = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const a = bez(Math.max(0, t - 0.02));
+      const b = bez(Math.min(1, t + 0.02));
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const nx = -(b[1] - a[1]) / len;
+      const ny = (b[0] - a[0]) / len;
+      const [x, y] = bez(t);
+      const w = (w0 + (w1 - w0) * t) / 2;
+      left.push([x + nx * w, y + ny * w]);
+      right.push([x - nx * w, y - ny * w]);
+    }
+    c.beginPath();
+    c.moveTo(...left[0]);
+    left.forEach((p) => c.lineTo(...p));
+    const end = bez(1);
+    const last = left[N];
+    const a0 = Math.atan2(last[1] - end[1], last[0] - end[0]);
+    c.arc(end[0], end[1], w1 / 2, a0, a0 - Math.PI, true);
+    right.reverse().forEach((p) => c.lineTo(...p));
+    const start = bez(0);
+    const first = right[right.length - 1];
+    const a1 = Math.atan2(first[1] - start[1], first[0] - start[0]);
+    c.arc(start[0], start[1], w0 / 2, a1, a1 - Math.PI, true);
+    c.closePath();
+  };
+}
+
+function eye(c: Ctx, x: number, y: number, r: number, blink: number) {
+  c.save();
+  c.translate(x, y);
+  c.scale(1, blink);
+  solid(c, ellipse(0, 0, r, r * 1.12), ['#ffffff', '#f4fbff', '#b9d8e8'], [-r, -r, r * 2, r * 2], 0);
+  solid(c, ellipse(r * 0.08, r * 0.12, r * 0.74, r * 0.86), ['#41608c', '#132a4c', '#07162c'], [-r, -r, r * 2, r * 2], 0);
+  c.fillStyle = '#fff';
+  ellipse(-r * 0.2, -r * 0.3, r * 0.3, r * 0.3)(c);
+  c.fill();
+  ellipse(r * 0.34, r * 0.42, r * 0.14, r * 0.14)(c);
+  c.fill();
+  c.restore();
+}
+
+function face(c: Ctx, x: number, y: number, gap: number, r: number, t: number) {
+  const blink = t % 3.7 > 3.55 ? 0.15 : 1;
+  eye(c, x - gap, y, r, blink);
+  eye(c, x + gap, y, r, blink);
+  c.fillStyle = 'rgba(255,90,130,.38)';
+  for (const side of [-1, 1]) {
+    ellipse(x + side * (gap + r * 1.05), y + r * 1.2, r * 0.6, r * 0.34)(c);
+    c.fill();
+  }
+  c.beginPath();
+  c.moveTo(x - r * 0.55, y + r * 1.25);
+  c.quadraticCurveTo(x, y + r * 2.25, x + r * 0.55, y + r * 1.25);
+  c.quadraticCurveTo(x, y + r * 1.6, x - r * 0.55, y + r * 1.25);
+  c.fillStyle = '#7d2440';
+  c.fill();
+}
+
+// ───────────────────────── Bốn thủ lĩnh (hộp 100×100, đáy tại y=0) ─────────────────────────
+
+/** Rùa Khiên Hổ Phách */
+function turtle(c: Ctx, t: number) {
+  const skin: Tone = ['#d6ffb0', '#63cf77', '#17775f'];
+  const paddle = Math.sin(t * 2.2) * 0.12;
+  // chân chèo sau + trước
+  solid(c, ellipse(-28, -12, 14, 9, -0.5 + paddle), skin, [-42, -21, 28, 18]);
+  solid(c, ellipse(30, -12, 14, 9, 0.5 - paddle), skin, [16, -21, 28, 18]);
+  // mai hổ phách
+  const shell: Path = (k) => {
+    k.beginPath();
+    k.moveTo(-42, -30);
+    k.bezierCurveTo(-44, -86, 44, -86, 42, -30);
+    k.bezierCurveTo(30, -10, -30, -10, -42, -30);
+  };
+  solid(c, shell, ['#ffe9a3', '#f4a62a', '#9a4a12'], [-42, -76, 84, 62], 5);
+  c.save();
+  shell(c);
+  c.clip();
+  for (const [x, y, r] of [[-2, -62, 14], [-27, -50, 11], [24, -51, 11], [-35, -31, 9], [34, -32, 9]] as const) {
+    const hex: Path = (k) => {
+      k.beginPath();
+      for (let i = 0; i < 6; i++) k.lineTo(x + Math.cos((i / 6) * TAU) * r, y + Math.sin((i / 6) * TAU) * r * 0.82);
+      k.closePath();
+    };
+    c.save();
+    c.translate(1.4, 1.8);
+    hex(c);
+    c.fillStyle = 'rgba(120,50,0,.35)';
+    c.fill();
+    c.restore();
+    solid(c, hex, ['#fff0b8', '#ffbc3d', '#c56a16'], [x - r, y - r, r * 2, r * 2], 0);
+  }
+  c.restore();
+  gloss(c, -20, -63, 15, 7);
+  // đầu
+  solid(c, ellipse(0, -28, 25, 22), skin, [-25, -50, 50, 44]);
+  gloss(c, -10, -43, 9, 4);
+  face(c, 0, -32, 10, 6.2, t);
+  // khiên ngọc trước ngực
+  const shield: Path = (k) => {
+    k.beginPath();
+    k.moveTo(14, -24);
+    k.quadraticCurveTo(28, -18, 42, -24);
+    k.quadraticCurveTo(43, -2, 28, 5);
+    k.quadraticCurveTo(13, -2, 14, -24);
+  };
+  solid(c, shield, ['#fff6c9', '#ffc94d', '#b5661a'], [14, -24, 29, 29], 3.5);
+  solid(c, ellipse(28, -11, 6, 7), ['#e9fffb', '#4ee0d0', '#0d7f8c'], [22, -18, 12, 14], 0);
+  gloss(c, 25.5, -14, 2.6, 1.6);
+}
+
+/** Tôm Hùm Càng Búa */
+function lobster(c: Ctx, t: number) {
+  const body: Tone = ['#ffc0a0', '#f4563f', '#99192f'];
+  const swing = Math.sin(t * 2.6) * 0.09;
+  // râu
+  c.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    c.beginPath();
+    c.moveTo(side * 8, -56);
+    c.quadraticCurveTo(side * 14, -92 + Math.sin(t * 2 + side) * 3, side * 36, -84);
+    c.strokeStyle = '#ff8a6b';
+    c.lineWidth = 2.6;
+    c.stroke();
+  }
+  // chân nhỏ
+  for (const side of [-1, 1])
+    for (let i = 0; i < 3; i++)
+      solid(c, taper([[side * 10, -18], [side * (24 + i * 4), -16 + i * 3], [side * (22 + i * 5), -2 + i]], 7, 3), body, [side * 10 - 14, -22, 32, 22], 0);
+  // đuôi + đốt thân
+  for (const side of [-1, 0, 1]) solid(c, ellipse(side * 11, -5, 8, 11, side * -0.7), body, [side * 11 - 9, -16, 18, 22]);
+  solid(c, ellipse(0, -15, 17, 12), body, [-17, -27, 34, 24]);
+  solid(c, ellipse(0, -25, 20, 13), body, [-20, -38, 40, 26]);
+  // đầu ngực
+  solid(c, ellipse(0, -44, 25, 22), body, [-25, -66, 50, 44], 4);
+  gloss(c, -11, -58, 10, 4.5);
+  face(c, 0, -46, 10, 6.3, t);
+  // càng búa
+  for (const side of [-1, 1]) {
+    c.save();
+    c.translate(side * 21, -30);
+    c.scale(side, 1);
+    c.rotate(swing * side - 0.12);
+    solid(c, taper([[0, 0], [10, 6], [15, -9]], 10, 9), body, [-4, -14, 24, 22], 0);
+    const head: Path = (k) => {
+      k.beginPath();
+      k.roundRect(4, -37, 33, 29, [12, 14, 9, 9]);
+    };
+    solid(c, head, ['#ffd2b0', '#ff6a47', '#a81d35'], [4, -37, 33, 29], 4.5);
+    solid(c, (k) => { k.beginPath(); k.roundRect(8, -41, 25, 8, 4); }, ['#fff3d0', '#ffcf7a', '#c07a2e'], [8, -41, 25, 8], 0);
+    c.beginPath();
+    c.moveTo(20, -30);
+    c.quadraticCurveTo(24, -22, 36, -22);
+    c.strokeStyle = 'rgba(120,10,35,.45)';
+    c.lineWidth = 2.4;
+    c.stroke();
+    gloss(c, 14, -29, 7, 3.6);
+    c.restore();
+  }
+}
+
+/** Bạch Tuộc Mực Tím */
+function octopus(c: Ctx, t: number) {
+  const skin: Tone = ['#f0cdff', '#a765ee', '#4a2394'];
+  const arms: [number, number, number, number][] = [[-14, -40, -2, 0], [14, 40, -2, 1.4], [-11, -30, 4, 2.2], [11, 30, 4, 3.1], [-4, -13, 6, 4], [4, 13, 6, 5]];
+  for (const [sx, ex, ey, phase] of arms) {
+    const wave = Math.sin(t * 2.4 + phase) * 5;
+    const dir = Math.sign(ex);
+    solid(
+      c,
+      taper([[sx, -28], [ex * 0.7, -10 + wave], [ex, ey + 2], [ex + dir * 11, ey - 9 + wave]], 15, 5),
+      skin,
+      [Math.min(sx, ex) - 12, -34, Math.abs(ex - sx) + 26, 42],
+      2.5,
+    );
+  }
+  for (const [x, y] of [[-27, -4], [27, -4], [-18, 2], [18, 2], [-35, -8], [35, -8]]) {
+    c.fillStyle = 'rgba(255,190,235,.8)';
+    ellipse(x, y, 2.6, 2)(c);
+    c.fill();
+  }
+  const head: Path = (k) => {
+    k.beginPath();
+    k.moveTo(-31, -38);
+    k.bezierCurveTo(-38, -94, 38, -94, 31, -38);
+    k.bezierCurveTo(26, -18, -26, -18, -31, -38);
+  };
+  solid(c, head, skin, [-33, -82, 66, 62], 5);
+  gloss(c, -15, -68, 12, 7);
+  for (const [x, y, r] of [[12, -70, 4], [20, -62, 2.6], [5, -76, 2.2]]) {
+    c.fillStyle = 'rgba(255,215,255,.55)';
+    ellipse(x, y, r, r)(c);
+    c.fill();
+  }
+  face(c, 0, -45, 12, 7, t);
+  // giọt mực tím phát sáng
+  const bob = Math.sin(t * 3) * 3;
+  const drop: Path = (k) => {
+    k.beginPath();
+    k.moveTo(36, -78 + bob);
+    k.bezierCurveTo(48, -62 + bob, 44, -54 + bob, 36, -54 + bob);
+    k.bezierCurveTo(28, -54 + bob, 24, -62 + bob, 36, -78 + bob);
+  };
+  solid(c, drop, ['#ffd9ff', '#c04cff', '#5a149c'], [26, -78 + bob, 20, 24], 2);
+  gloss(c, 32, -63 + bob, 3, 2);
+}
+
+/** Cá Ngựa Tia Sáng */
+function seahorse(c: Ctx, t: number) {
+  const gold: Tone = ['#fffac0', '#ffc22e', '#c2620f'];
+  const sway = Math.sin(t * 2) * 2.5;
+  // vây lưng trong suốt
+  const fin: Path = (k) => {
+    k.beginPath();
+    k.moveTo(-10, -48);
+    k.bezierCurveTo(-42, -58 + sway, -40, -22 - sway, -11, -24);
+    k.closePath();
+  };
+  solid(c, fin, ['rgba(220,255,250,.95)', 'rgba(70,220,215,.85)', 'rgba(20,130,160,.8)'], [-36, -54, 28, 30], 2);
+  c.strokeStyle = 'rgba(255,255,255,.55)';
+  c.lineWidth = 1.4;
+  for (let i = 0; i < 4; i++) {
+    c.beginPath();
+    c.moveTo(-11, -40 + i * 4);
+    c.lineTo(-31, -48 + i * 8);
+    c.stroke();
+  }
+  // đuôi cuộn
+  solid(c, taper([[-1, -28], [10, -6], [-6, 8], [-22, -2], [-10, -12], [-3, -6]], 18, 4.5), gold, [-20, -30, 34, 34], 3);
+  // thân + cổ
+  solid(c, taper([[0, -62], [-12, -44], [16, -38], [-1, -22]], 24, 17), gold, [-16, -66, 34, 48], 3.5);
+  for (let i = 0; i < 4; i++) {
+    c.beginPath();
+    c.ellipse(5, -43 + i * 6.5, 8 - i, 3, 0.15, 0.1, Math.PI - 0.1);
+    c.strokeStyle = 'rgba(255,248,200,.85)';
+    c.lineWidth = 2.6;
+    c.lineCap = 'round';
+    c.stroke();
+  }
+  // mào tia sáng
+  for (const [x, y, rot, len] of [[-15, -86, -0.85, 15], [-3, -93, -0.15, 17], [10, -90, 0.45, 13]] as const)
+    solid(c, ellipse(x, y, 4.5, len / 2 + 2, rot), ['#fffef0', '#ffe066', '#ee8c14'], [x - 8, y - 10, 16, 20], 0);
+  // mõm + đầu
+  solid(c, taper([[8, -64], [24, -60], [36, -56]], 14, 9), gold, [6, -71, 34, 22], 2.5);
+  solid(c, ellipse(0, -68, 23, 21), gold, [-23, -89, 46, 42], 4);
+  gloss(c, -10, -80, 9, 4.5);
+  const blink = t % 4.3 > 4.15 ? 0.15 : 1;
+  eye(c, -5, -69, 7, blink);
+  eye(c, 11, -69, 6, blink);
+  c.fillStyle = 'rgba(255,90,110,.4)';
+  ellipse(-12, -59, 4.5, 2.6)(c);
+  c.fill();
+}
+
+const PAINTERS: Record<UnitId, (c: Ctx, t: number) => void> = { turtle, lobster, octopus, seahorse };
+
+/** Vẽ một thủ lĩnh, đáy tại (x, y), rộng cỡ `size`; có nhịp thở và bơi nhún. */
+export function drawUnit(c: Ctx, id: UnitId, x: number, y: number, size: number, t: number, sprite?: HTMLImageElement) {
+  const phase = UNIT_IDS.indexOf(id) * 1.7;
+  const bob = Math.sin(t * 1.8 + phase);
+  const breathe = Math.sin(t * 2.6 + phase) * 0.022;
+  const lift = (bob + 1) * size * 0.028;
+  contactShadow(c, x + size * 0.05, y + size * 0.03, size * (0.46 - (bob + 1) * 0.02), size * 0.12, 0.42);
+  c.save();
+  c.translate(x, y - lift);
+  c.scale((size / 100) * (1 + breathe), (size / 100) * (1 - breathe));
+  if (sprite) c.drawImage(sprite, -50, -100, 100, 100);
+  else PAINTERS[id](c, t + phase);
+  c.restore();
+}
+
+// ───────────────────────── Cảnh vật ─────────────────────────
+
+export function rng(seed: number) {
+  return () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+}
+
+export const CORAL: Record<'pink' | 'orange' | 'violet' | 'teal' | 'gold', Tone> = {
+  pink: ['#ffc4d8', '#ff6a9a', '#a82a63'],
+  orange: ['#ffd9a8', '#ff8a4c', '#b33d2a'],
+  violet: ['#e3c8ff', '#9d6be8', '#4c2e9a'],
+  teal: ['#c5fff0', '#2fc9b4', '#0d6478'],
+  gold: ['#fff2b8', '#ffc247', '#b5661a'],
+};
+
+/** San hô nhánh: mỗi nhánh vẽ 3 lớp (tối, giữa, gờ sáng) thành ống tròn. */
+export function coralBranch(c: Ctx, x: number, y: number, h: number, tone: Tone, seed: number) {
+  const rand = rng(seed + 7);
+  const segs: [number, number, number, number, number][] = [];
+  const grow = (px: number, py: number, angle: number, len: number, w: number, depth: number) => {
+    const ex = px + Math.cos(angle) * len;
+    const ey = py + Math.sin(angle) * len;
+    segs.push([px, py, ex, ey, w]);
+    if (depth <= 0) return;
+    grow(ex, ey, angle - 0.35 - rand() * 0.35, len * 0.74, w * 0.74, depth - 1);
+    grow(ex, ey, angle + 0.3 + rand() * 0.35, len * 0.7, w * 0.72, depth - 1);
+  };
+  grow(x, y, -Math.PI / 2 + (rand() - 0.5) * 0.3, h * 0.38, h * 0.17, 3);
+  c.lineCap = 'round';
+  for (const [dx, dy, k, color] of [[h * 0.012, h * 0.012, 1, tone[2]], [0, 0, 0.78, tone[1]], [-h * 0.018, -h * 0.012, 0.3, tone[0]]] as const) {
+    c.strokeStyle = color;
+    for (const [ax, ay, bx, by, w] of segs) {
+      c.lineWidth = w * k;
+      c.beginPath();
+      c.moveTo(ax + dx, ay + dy);
+      c.lineTo(bx + dx, by + dy);
+      c.stroke();
+    }
+  }
+}
+
+export function brainCoral(c: Ctx, x: number, y: number, r: number, tone: Tone) {
+  contactShadow(c, x + r * 0.2, y, r * 1.3, r * 0.34);
+  const dome: Path = (k) => {
+    k.beginPath();
+    k.ellipse(x, y, r, r * 0.8, 0, Math.PI, TAU);
+    k.quadraticCurveTo(x, y + r * 0.3, x - r, y);
+  };
+  solid(c, dome, tone, [x - r, y - r * 0.8, r * 2, r], r * 0.14);
+  c.save();
+  dome(c);
+  c.clip();
+  c.lineWidth = r * 0.07;
+  for (let i = -3; i <= 3; i++) {
+    c.beginPath();
+    c.moveTo(x + i * r * 0.3, y + r * 0.2);
+    c.bezierCurveTo(x + i * r * 0.42, y - r * 0.25, x + i * r * 0.08, y - r * 0.45, x + i * r * 0.2, y - r * 0.9);
+    c.strokeStyle = 'rgba(255,255,255,.28)';
+    c.stroke();
+  }
+  c.restore();
+  gloss(c, x - r * 0.38, y - r * 0.5, r * 0.28, r * 0.14);
+}
+
+export function anemone(c: Ctx, x: number, y: number, r: number, tone: Tone) {
+  contactShadow(c, x + r * 0.15, y, r * 1.2, r * 0.3);
+  for (let i = 0; i < 9; i++) {
+    const a = -Math.PI * (0.08 + (i / 8) * 0.84);
+    const ex = x + Math.cos(a) * r;
+    const ey = y - r * 0.25 + Math.sin(a) * r * 0.95;
+    solid(c, taper([[x + Math.cos(a) * r * 0.25, y - r * 0.2], [ex * 0.6 + x * 0.4, ey - r * 0.1], [ex, ey]], r * 0.22, r * 0.17), tone, [ex - r * 0.3, ey - r * 0.3, r * 0.6, r * 0.7], r * 0.04);
+  }
+  solid(c, ellipse(x, y - r * 0.18, r * 0.5, r * 0.3), tone, [x - r * 0.5, y - r * 0.5, r, r * 0.6], r * 0.07);
+}
+
+export function rock(c: Ctx, x: number, y: number, w: number, h: number) {
+  contactShadow(c, x + w * 0.1, y + h * 0.05, w * 0.72, h * 0.3);
+  const shape: Path = (k) => {
+    k.beginPath();
+    k.moveTo(x - w / 2, y);
+    k.bezierCurveTo(x - w * 0.52, y - h * 0.7, x - w * 0.18, y - h * 1.12, x + w * 0.08, y - h * 0.9);
+    k.bezierCurveTo(x + w * 0.42, y - h * 0.95, x + w * 0.55, y - h * 0.35, x + w / 2, y);
+    k.quadraticCurveTo(x, y + h * 0.22, x - w / 2, y);
+  };
+  solid(c, shape, ['#b8e3df', '#5f98a8', '#27506e'], [x - w / 2, y - h, w, h * 1.1], Math.max(1.5, w * 0.04));
+}
+
+export function pearl(c: Ctx, x: number, y: number, r: number) {
+  solid(c, ellipse(x, y, r, r), ['#ffffff', '#f1ddf5', '#8d83c4'], [x - r, y - r, r * 2, r * 2], r * 0.22);
+  gloss(c, x - r * 0.32, y - r * 0.42, r * 0.34, r * 0.22);
+}
+
+export function sparkle(c: Ctx, x: number, y: number, r: number, alpha: number) {
+  c.fillStyle = `rgba(255,255,255,${alpha})`;
+  c.beginPath();
+  c.moveTo(x, y - r);
+  c.quadraticCurveTo(x, y, x + r, y);
+  c.quadraticCurveTo(x, y, x, y + r);
+  c.quadraticCurveTo(x, y, x - r, y);
+  c.quadraticCurveTo(x, y, x, y - r);
+  c.fill();
+}
+
+/** Trụ san hô vát khối ba mặt, đế tại (x, y). */
+function pillar(c: Ctx, x: number, y: number, h: number) {
+  const face3 = (pts: Pt[], from: string, to: string) => {
+    const g = c.createLinearGradient(0, y - h, 0, y);
+    g.addColorStop(0, from);
+    g.addColorStop(1, to);
+    c.fillStyle = g;
+    c.beginPath();
+    pts.forEach((p) => c.lineTo(...p));
+    c.closePath();
+    c.fill();
+  };
+  contactShadow(c, x + 16, y + 4, 44, 14, 0.4);
+  const top = y - h;
+  face3([[x - 20, y - 4], [x - 16, top], [x - 7, top + 4], [x - 9, y + 2]], '#ffd5dd', '#ec7f9e');
+  face3([[x - 9, y + 2], [x - 7, top + 4], [x + 9, top + 4], [x + 11, y + 2]], '#ff9db5', '#c94c7c');
+  face3([[x + 11, y + 2], [x + 9, top + 4], [x + 16, top], [x + 20, y - 4]], '#c95a86', '#7d2b63');
+  c.fillStyle = 'rgba(255,255,255,.55)';
+  c.fillRect(x - 9, top + 6, 1.6, h - 8);
+  // vòng ngọc và đế
+  for (const [dy, w] of [[0, 27], [-h * 0.52, 22], [-h, 25]] as const) {
+    const band: Path = (k) => {
+      k.beginPath();
+      k.roundRect(x - w, y + dy - 6, w * 2, 12, 6);
+    };
+    solid(c, band, ['#fff6da', '#f5cd86', '#a9713f'], [x - w, y + dy - 6, w * 2, 12], 3);
+  }
+  solid(c, ellipse(x, top - 10, 19, 8), ['#e5fffa', '#59d8cb', '#13758a'], [x - 19, top - 18, 38, 16]);
+  pearl(c, x, top - 23, 13);
+}
+
+export const GATE_GEMS: Pt[] = [];
+/** Tâm ngọc trai lớn so với chân cổng (dùng cho quầng sáng động). */
+export const GATE_PEARL: Pt = [0, -74];
+
+/** Vỏ sò khổng lồ: nan quạt có khối, mép lượn, khảm ngọc. Gốc (0,0) là bản lề. */
+function giantShell(c: Ctx, R: number) {
+  const N = 11;
+  const from = Math.PI * 0.95;
+  const to = Math.PI * 2.05;
+  const at = (a: number, r: number): Pt => [Math.cos(a) * r, Math.sin(a) * r * 0.98];
+  const fan = (r: number, bulge: number): Path => (k) => {
+    k.beginPath();
+    k.moveTo(-20, 8);
+    for (let i = 0; i <= N; i++) {
+      const a = from + ((to - from) * i) / N;
+      if (i === 0) k.lineTo(...at(a, r));
+      else k.quadraticCurveTo(...at(a - (to - from) / N / 2, r + bulge), ...at(a, r));
+    }
+    k.lineTo(20, 8);
+    k.closePath();
+  };
+  c.save();
+  c.translate(7, 6);
+  fan(R, 20)(c);
+  c.fillStyle = 'rgba(40,20,90,.28)';
+  c.fill();
+  c.restore();
+  solid(c, fan(R, 20), ['#fff0f4', '#ff9fc0', '#9c4a9e'], [-R, -R, R * 2, R + 16], 6);
+  for (let i = 0; i < N; i++) {
+    const a0 = from + ((to - from) * i) / N;
+    const a1 = from + ((to - from) * (i + 1)) / N;
+    const mid = (a0 + a1) / 2;
+    const rib: Path = (k) => {
+      k.beginPath();
+      k.moveTo(0, 0);
+      k.lineTo(...at(a0 + 0.015, R - 3));
+      k.quadraticCurveTo(...at(mid, R + 14), ...at(a1 - 0.015, R - 3));
+      k.closePath();
+    };
+    const l = at(a0, R * 0.7);
+    const r = at(a1, R * 0.7);
+    const g = c.createLinearGradient(l[0], l[1], r[0], r[1]);
+    g.addColorStop(0, 'rgba(255,255,255,.75)');
+    g.addColorStop(0.45, 'rgba(255,205,225,.25)');
+    g.addColorStop(1, 'rgba(120,40,140,.45)');
+    rib(c);
+    c.fillStyle = g;
+    c.fill();
+  }
+  // lòng xà cừ
+  const inner = c.createLinearGradient(-R * 0.6, -R * 0.7, R * 0.6, 0);
+  inner.addColorStop(0, 'rgba(190,255,245,.95)');
+  inner.addColorStop(0.5, 'rgba(255,232,245,.95)');
+  inner.addColorStop(1, 'rgba(190,170,255,.95)');
+  fan(R * 0.64, 9)(c);
+  c.fillStyle = inner;
+  c.fill();
+  // cửa vòm vào vương quốc
+  const arch: Path = (k) => {
+    k.beginPath();
+    k.moveTo(-R * 0.42, 10);
+    k.lineTo(-R * 0.42, -R * 0.14);
+    k.bezierCurveTo(-R * 0.42, -R * 0.68, R * 0.42, -R * 0.68, R * 0.42, -R * 0.14);
+    k.lineTo(R * 0.42, 10);
+    k.closePath();
+  };
+  const sea = c.createRadialGradient(0, -R * 0.2, 4, 0, -R * 0.2, R * 0.55);
+  sea.addColorStop(0, '#d9fff8');
+  sea.addColorStop(0.35, '#45d8dc');
+  sea.addColorStop(1, '#0a4a82');
+  arch(c);
+  c.fillStyle = sea;
+  c.fill();
+  arch(c);
+  c.strokeStyle = '#ffe6ad';
+  c.lineWidth = 9;
+  c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.75)';
+  c.lineWidth = 2.5;
+  c.save();
+  c.translate(-1.5, -2);
+  arch(c);
+  c.stroke();
+  c.restore();
+}
+
+/** Cổng Ngọc Trai Vương Quốc 2.5D. (0,0) = tâm thềm trên cát; rộng ~340, cao ~210. */
+export function pearlGate(c: Ctx) {
+  contactShadow(c, 18, 14, 200, 46, 0.42);
+  c.save();
+  c.translate(0, -40);
+  giantShell(c, 122);
+  c.restore();
+  GATE_GEMS.length = 0;
+  const colors: Tone[] = [CORAL.teal, CORAL.violet, CORAL.gold];
+  for (let i = 0; i < 9; i++) {
+    const a = Math.PI * (1.04 + (i / 8) * 0.92);
+    const x = Math.cos(a) * 99;
+    const y = -40 + Math.sin(a) * 97;
+    solid(c, ellipse(x, y, 7, 8.5, a + Math.PI / 2), colors[i % 3], [x - 8, y - 8, 16, 16], 2);
+    gloss(c, x - 2.4, y - 3, 2.6, 1.8);
+    GATE_GEMS.push([x, y]);
+  }
+  // thềm ngọc hai bậc
+  const tier = (y: number, rx: number, ry: number, depth: number) => {
+    const side = c.createLinearGradient(-rx, 0, rx, 0);
+    side.addColorStop(0, '#a8ddd6');
+    side.addColorStop(0.35, '#d9f3e6');
+    side.addColorStop(1, '#4a8a98');
+    c.beginPath();
+    c.ellipse(0, y + depth, rx, ry, 0, 0, Math.PI);
+    c.ellipse(0, y, rx, ry, 0, Math.PI, 0, true);
+    c.closePath();
+    c.fillStyle = side;
+    c.fill();
+    solid(c, ellipse(0, y, rx, ry), ['#ffffff', '#ecf6e4', '#9fcfc4'], [-rx, y - ry, rx * 2, ry * 2], 3);
+  };
+  tier(-24, 112, 26, 13);
+  tier(-28, 82, 17, 6);
+  for (const side of [-1, 1]) {
+    coralBranch(c, side * 158, -6, 92, side < 0 ? CORAL.orange : CORAL.violet, side < 0 ? 3 : 11);
+    pillar(c, side * 128, 0, 132);
+    anemone(c, side * 104, 12, 18, side < 0 ? CORAL.teal : CORAL.pink);
+  }
+  // ngọc trai lớn trên bệ
+  solid(c, ellipse(0, -46, 30, 10), ['#fff3cf', '#efc271', '#96602f'], [-30, -56, 60, 20]);
+  pearl(c, GATE_PEARL[0], GATE_PEARL[1], 26);
+}
+
+/** Vị trí chừa sẵn (so với chân cổng) để Prompt 4 bật sáng công trình. */
+export const BUILDING_SLOTS = {
+  lighthouse: [-166, -92],
+  anemoneGarden: [164, -84],
+  palace: [0, -188],
+} as const satisfies Record<string, readonly [number, number]>;

@@ -1,7 +1,7 @@
 import { isLocale, type Locale } from './i18n/types.ts';
 
 export interface Save {
-  version: 1;
+  version: 2;
   localeMode: 'auto' | 'manual';
   manualLocale: Locale | null;
   detectedCountry: string;
@@ -13,12 +13,17 @@ export interface Save {
   unlockedStage: string;
   stars: Record<string, number>;
   ftueDone: boolean;
+  // Móc nối cho Prompt 3–4.
+  bestEndlessWave: number;
+  chapterClearCount: Record<string, number>;
+  unitUpgrades: Record<string, number>;
+  unlockedSkinIds: string[];
 }
 
 const KEY = 'crk.save';
 
 export const defaultSave = (): Save => ({
-  version: 1,
+  version: 2,
   localeMode: 'auto',
   manualLocale: null,
   detectedCountry: '',
@@ -29,23 +34,30 @@ export const defaultSave = (): Save => ({
   unlockedStage: '1-1',
   stars: {},
   ftueDone: false,
+  bestEndlessWave: 0,
+  chapterClearCount: {},
+  unitUpgrades: {},
+  unlockedSkinIds: [],
 });
 
 const count = (v: unknown, fallback: number) =>
   typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : fallback;
 const flag = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
 
-/** Chỉ nhận đúng kiểu; trường hỏng quay về mặc định. */
+const counts = (v: unknown, max = Infinity) => {
+  const out: Record<string, number> = {};
+  if (v && typeof v === 'object') for (const [k, n] of Object.entries(v)) out[k] = Math.min(max, count(n, 0));
+  return out;
+};
+
+/** Chỉ nhận đúng kiểu; trường hỏng quay về mặc định. Bản lưu v1 được nâng lên v2, giữ nguyên dữ liệu cũ. */
 export function sanitize(raw: unknown): Save {
   const d = defaultSave();
   if (!raw || typeof raw !== 'object') return d;
   const s = raw as Record<string, unknown>;
-  const stars: Record<string, number> = {};
-  if (s.stars && typeof s.stars === 'object')
-    for (const [k, v] of Object.entries(s.stars)) stars[k] = Math.min(3, count(v, 0));
   const manual = typeof s.manualLocale === 'string' && isLocale(s.manualLocale) ? s.manualLocale : null;
   return {
-    version: 1,
+    version: 2,
     localeMode: s.localeMode === 'manual' && manual ? 'manual' : 'auto',
     manualLocale: manual,
     detectedCountry: typeof s.detectedCountry === 'string' && /^[A-Z]{2}$/.test(s.detectedCountry) ? s.detectedCountry : '',
@@ -54,8 +66,12 @@ export function sanitize(raw: unknown): Save {
     pearls: count(s.pearls, d.pearls),
     shells: count(s.shells, d.shells),
     unlockedStage: typeof s.unlockedStage === 'string' && /^[1-5]-[1-5]$/.test(s.unlockedStage) ? s.unlockedStage : d.unlockedStage,
-    stars,
+    stars: counts(s.stars, 3),
     ftueDone: flag(s.ftueDone, d.ftueDone),
+    bestEndlessWave: count(s.bestEndlessWave, 0),
+    chapterClearCount: counts(s.chapterClearCount),
+    unitUpgrades: counts(s.unitUpgrades),
+    unlockedSkinIds: Array.isArray(s.unlockedSkinIds) ? s.unlockedSkinIds.filter((x): x is string => typeof x === 'string') : [],
   };
 }
 

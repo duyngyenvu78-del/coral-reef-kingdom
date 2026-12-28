@@ -338,6 +338,9 @@ function seahorse(c: Ctx, t: number) {
 
 const PAINTERS: Record<UnitId, (c: Ctx, t: number) => void> = { turtle, lobster, octopus, seahorse };
 
+/** Dáng tĩnh trong hộp 100×100 (đáy tại y=0), dùng để cache sprite trên bàn chiến đấu. */
+export const paintUnit = (c: Ctx, id: UnitId, t: number) => PAINTERS[id](c, t);
+
 /** Vẽ một thủ lĩnh, đáy tại (x, y), rộng cỡ `size`; có nhịp thở và bơi nhún. */
 export function drawUnit(c: Ctx, id: UnitId, x: number, y: number, size: number, t: number, sprite?: HTMLImageElement) {
   const phase = UNIT_IDS.indexOf(id) * 1.7;
@@ -624,3 +627,223 @@ export const BUILDING_SLOTS = {
   anemoneGarden: [164, -84],
   palace: [0, -188],
 } as const satisfies Record<string, readonly [number, number]>;
+
+// ───────────────────────── Đế huy hiệu và phụ kiện theo cấp ─────────────────────────
+
+/** C1 ngọc nhạt → C2 xanh ngọc → C3 lam → C4 tím thạch anh → C5 vàng hổ phách. */
+export const TIER_TONES: Tone[] = [
+  ['#ffffff', '#cfeee6', '#7fb3ad'],
+  ['#b9fff0', '#22cdb0', '#0c7a72'],
+  ['#c4e4ff', '#2f8fe6', '#164a9c'],
+  ['#edd2ff', '#9b55e0', '#512390'],
+  ['#fff6b0', '#ffb21f', '#b35e08'],
+];
+
+export function pedestal(c: Ctx, tier: number, r: number) {
+  const tone = TIER_TONES[tier - 1];
+  const depth = r * 0.24;
+  contactShadow(c, r * 0.14, depth + r * 0.08, r * 1.25, r * 0.48, 0.45);
+  const side = c.createLinearGradient(-r, 0, r, 0);
+  side.addColorStop(0, tone[1]);
+  side.addColorStop(0.3, tone[0]);
+  side.addColorStop(1, tone[2]);
+  c.beginPath();
+  c.ellipse(0, depth, r, r * 0.42, 0, 0, Math.PI);
+  c.ellipse(0, 0, r, r * 0.42, 0, Math.PI, 0, true);
+  c.closePath();
+  c.fillStyle = side;
+  c.fill();
+  solid(c, ellipse(0, 0, r, r * 0.42), tone, [-r, -r * 0.42, r * 2, r * 0.84], r * 0.09);
+  c.beginPath();
+  c.ellipse(0, 0, r * 0.72, r * 0.29, 0, 0, TAU);
+  c.strokeStyle = 'rgba(255,255,255,.75)';
+  c.lineWidth = r * 0.06;
+  c.stroke();
+}
+
+function crystal(c: Ctx, x: number, y: number, h: number, tone: Tone, lean: number) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(lean);
+  const w = h * 0.34;
+  const shape: Path = (k) => {
+    k.beginPath();
+    k.moveTo(0, -h);
+    k.lineTo(w, -h * 0.62);
+    k.lineTo(w * 0.7, 0);
+    k.lineTo(-w * 0.7, 0);
+    k.lineTo(-w, -h * 0.62);
+    k.closePath();
+  };
+  solid(c, shape, tone, [-w, -h, w * 2, h], 2);
+  c.fillStyle = 'rgba(255,255,255,.6)';
+  c.beginPath();
+  c.moveTo(0, -h);
+  c.lineTo(-w, -h * 0.62);
+  c.lineTo(-w * 0.2, -h * 0.55);
+  c.fill();
+  c.restore();
+}
+
+/** Phụ kiện phía sau quân (hộp 100×100): pha lê từ C3, hào quang C5. */
+export function tierBack(c: Ctx, tier: number) {
+  if (tier >= 5) {
+    const g = c.createRadialGradient(0, -50, 8, 0, -50, 70);
+    g.addColorStop(0, 'rgba(255,244,170,.95)');
+    g.addColorStop(0.55, 'rgba(255,184,40,.5)');
+    g.addColorStop(1, 'rgba(255,170,20,0)');
+    c.fillStyle = g;
+    c.fillRect(-70, -120, 140, 140);
+    c.fillStyle = 'rgba(255,236,140,.75)';
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI * (1.02 + (i / 8) * 0.96);
+      c.beginPath();
+      c.moveTo(Math.cos(a - 0.07) * 38, -48 + Math.sin(a - 0.07) * 38);
+      c.lineTo(Math.cos(a) * 68, -48 + Math.sin(a) * 68);
+      c.lineTo(Math.cos(a + 0.07) * 38, -48 + Math.sin(a + 0.07) * 38);
+      c.fill();
+    }
+  }
+  if (tier >= 3) {
+    const tone = TIER_TONES[tier - 1];
+    for (const s of [-1, 1]) {
+      crystal(c, s * 40, -10, tier >= 4 ? 52 : 40, tone, s * 0.35);
+      if (tier >= 4) crystal(c, s * 50, -4, 32, tone, s * 0.75);
+    }
+  }
+}
+
+/** Phụ kiện phía trước: ngọc ngực C2, vương miện C4 (nhỏ) và C5 (lớn). */
+export function tierFront(c: Ctx, tier: number) {
+  if (tier === 2 || tier === 3) {
+    solid(c, ellipse(0, -14, 9, 10), TIER_TONES[tier - 1], [-9, -24, 18, 20], 2);
+    gloss(c, -3, -18, 3.5, 2.2);
+  }
+  if (tier >= 4) {
+    const w = tier === 5 ? 24 : 17;
+    const y = -78;
+    const crown: Path = (k) => {
+      k.beginPath();
+      k.moveTo(-w, y);
+      k.lineTo(-w * 1.15, y - w * 0.85);
+      k.lineTo(-w * 0.5, y - w * 0.4);
+      k.lineTo(0, y - w * 1.15);
+      k.lineTo(w * 0.5, y - w * 0.4);
+      k.lineTo(w * 1.15, y - w * 0.85);
+      k.lineTo(w, y);
+      k.quadraticCurveTo(0, y + w * 0.35, -w, y);
+    };
+    solid(c, crown, tier === 5 ? TIER_TONES[4] : ['#ffffff', '#d9c4ff', '#7b53c4'], [-w, y - w, w * 2, w], 2.5);
+    for (const [x, dy] of [[-w * 1.15, -w * 0.85], [0, -w * 1.15], [w * 1.15, -w * 0.85]]) pearl(c, x, y + dy, w * 0.17);
+    solid(c, ellipse(0, y - w * 0.2, w * 0.18, w * 0.22), TIER_TONES[tier === 5 ? 2 : 3], [-6, y - 12, 12, 12], 0);
+  }
+}
+
+// ───────────────────────── Quái biển (hộp 100×100, đáy tại y=0) ─────────────────────────
+
+function angryEyes(c: Ctx, x: number, y: number, gap: number, r: number) {
+  for (const s of [-1, 1]) {
+    eye(c, x + s * gap, y, r, 1);
+    c.beginPath();
+    c.moveTo(x + s * (gap + r * 1.2), y - r * 1.7);
+    c.lineTo(x + s * (gap - r * 0.9), y - r * 0.75);
+    c.strokeStyle = 'rgba(70,10,50,.75)';
+    c.lineWidth = r * 0.55;
+    c.lineCap = 'round';
+    c.stroke();
+  }
+}
+
+function crabBody(c: Ctx, tone: Tone, clawTone: Tone, claw: number) {
+  for (const s of [-1, 1])
+    for (let i = 0; i < 3; i++)
+      solid(c, taper([[s * 18, -24 + i * 6], [s * (42 + i * 2), -30 + i * 10], [s * (44 - i * 3), -6 + i * 4]], 10, 3), tone, [s * 30 - 18, -32, 36, 34], 0);
+  for (const s of [-1, 1]) {
+    solid(c, taper([[s * 24, -36], [s * 40, -40], [s * 38, -56]], 11, 10), clawTone, [s * 34 - 12, -60, 24, 28], 0);
+    c.save();
+    c.translate(s * 39, -62);
+    c.scale(s * claw, claw);
+    const pincer: Path = (k) => {
+      k.beginPath();
+      k.ellipse(3, -4, 15, 17, 0.3, -Math.PI * 0.32, Math.PI * 1.55);
+      k.lineTo(3, -5);
+      k.closePath();
+    };
+    solid(c, pincer, clawTone, [-12, -21, 32, 34], 3.5);
+    gloss(c, -2, -10, 6, 3);
+    c.restore();
+  }
+  solid(c, ellipse(0, -32, 34, 26), tone, [-34, -58, 68, 52], 5);
+  gloss(c, -15, -48, 13, 6);
+}
+
+function crab(c: Ctx) {
+  const tone: Tone = ['#ffc1dd', '#d8487e', '#701c55'];
+  for (const [x, y, rot] of [[-22, -52, -0.55], [0, -58, 0], [22, -52, 0.55]] as const)
+    crystal(c, x, y + 4, 20, ['#fff0c8', '#ffb457', '#b05220'], rot);
+  crabBody(c, tone, tone, 1);
+  angryEyes(c, 0, -34, 12, 6.5);
+}
+
+function stoneCrab(c: Ctx) {
+  const tone: Tone = ['#e3f4ee', '#7fa3a6', '#32525f'];
+  crabBody(c, ['#bfe9e0', '#4f8a90', '#1f4455'], tone, 1.1);
+  for (const [x, y, rx, ry] of [[-18, -48, 17, 13], [14, -52, 19, 15], [0, -40, 16, 12]] as const) {
+    solid(c, ellipse(x, y, rx, ry, x * 0.02), tone, [x - rx, y - ry, rx * 2, ry * 2], 3);
+    gloss(c, x - rx * 0.4, y - ry * 0.45, rx * 0.35, ry * 0.25);
+  }
+  for (const [x, y] of [[-24, -56], [20, -62], [4, -50]]) solid(c, ellipse(x, y, 6, 4), ['#d9ffb0', '#6fbf5a', '#2b6b3a'], [x - 6, y - 4, 12, 8], 0);
+  angryEyes(c, 0, -24, 11, 6);
+}
+
+function swordfish(c: Ctx) {
+  const tone: Tone = ['#d4f4ff', '#3f9fe0', '#1b4392'];
+  // Bơi chúc đầu xuống phía Cổng: đuôi trên, mũi kiếm dưới.
+  solid(c, (k) => { k.beginPath(); k.moveTo(0, -76); k.lineTo(-26, -100); k.quadraticCurveTo(0, -88, 26, -100); k.closePath(); }, tone, [-26, -100, 52, 26], 2);
+  for (const s of [-1, 1])
+    solid(c, (k) => { k.beginPath(); k.moveTo(s * 18, -62); k.quadraticCurveTo(s * 50, -62, s * 40, -34); k.quadraticCurveTo(s * 30, -46, s * 16, -42); k.closePath(); }, ['#c9fff4', '#2bc0c8', '#11638a'], [s * 30 - 22, -64, 44, 32], 2);
+  solid(c, (k) => { k.beginPath(); k.moveTo(-7, -24); k.lineTo(0, 6); k.lineTo(7, -24); k.closePath(); }, ['#ffffff', '#b9d3ee', '#55749f'], [-7, -24, 14, 30], 1.5);
+  solid(c, ellipse(0, -50, 24, 32), tone, [-24, -82, 48, 64], 5);
+  solid(c, ellipse(0, -42, 13, 19), ['#ffffff', '#d5f1ff', '#8fc0e0'], [-13, -61, 26, 38], 0);
+  gloss(c, -12, -68, 6, 11, 0.3);
+  angryEyes(c, 0, -46, 11, 6);
+}
+
+function jelly(c: Ctx) {
+  for (let i = 0; i < 5; i++) {
+    const x = -24 + i * 12;
+    const tone: Tone = i % 2 ? ['#fff7b8', '#ffd23c', '#c47a10'] : ['#f3d6ff', '#b56cf2', '#5b2a9c'];
+    solid(c, taper([[x, -42], [x + (i % 2 ? 10 : -10), -28], [x - (i % 2 ? 6 : -6), -14], [x + (i % 2 ? 5 : -5), -1]], 8, 3), tone, [x - 10, -44, 20, 44], 0);
+  }
+  const dome: Path = (k) => {
+    k.beginPath();
+    k.moveTo(-36, -44);
+    k.bezierCurveTo(-40, -104, 40, -104, 36, -44);
+    for (let i = 3; i >= -3; i -= 2) k.quadraticCurveTo(i * 12 + 6, -34, i * 12 - 12, -43);
+    k.closePath();
+  };
+  solid(c, dome, ['rgba(255,236,255,.97)', 'rgba(196,132,246,.93)', 'rgba(96,48,168,.93)'], [-36, -90, 72, 52], 5);
+  gloss(c, -15, -72, 13, 8);
+  for (const [x, y] of [[14, -76], [22, -64], [2, -82]]) pearl(c, x, y, 3.5);
+  angryEyes(c, 0, -56, 11, 6);
+}
+
+function emperor(c: Ctx) {
+  const tone: Tone = ['#ffc49a', '#e8412f', '#7c0f2c'];
+  const aura = c.createRadialGradient(0, -44, 20, 0, -44, 66);
+  aura.addColorStop(0, 'rgba(255,140,40,.55)');
+  aura.addColorStop(1, 'rgba(255,80,20,0)');
+  c.fillStyle = aura;
+  c.fillRect(-70, -112, 140, 130);
+  crabBody(c, tone, ['#ffd7a8', '#ff6a32', '#96162a'], 1.45);
+  for (const [x, y, rx] of [[-20, -42, 10], [20, -42, 10], [0, -50, 12]] as const)
+    solid(c, ellipse(x, y, rx, rx * 0.7), ['#ffdcae', '#f7803a', '#a62d22'], [x - rx, y - rx, rx * 2, rx * 2], 2);
+  angryEyes(c, 0, -27, 12, 6.5);
+  c.save();
+  c.translate(0, 30);
+  tierFront(c, 5);
+  c.restore();
+}
+
+export type EnemyArt = 'crab' | 'stoneCrab' | 'swordfish' | 'jelly' | 'emperor' | 'crablet';
+export const ENEMY_PAINTERS: Record<EnemyArt, (c: Ctx) => void> = { crab, stoneCrab, swordfish, jelly, emperor, crablet: crab };

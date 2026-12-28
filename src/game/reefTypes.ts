@@ -1,0 +1,159 @@
+/** Kiểu dữ liệu của lõi Merge-Defense. Thuần TypeScript, không đụng DOM. */
+export const COLS = 5;
+export const ROWS = 4;
+export const CELLS = COLS * ROWS;
+/** Toạ độ thế giới: x ∈ [0, 5] theo cột; y ∈ [0, 4] là bàn; quái xuất hiện phía trên (y âm). */
+export const SPAWN_Y = -3.4;
+export const GATE_Y = 4.25;
+export const MAX_TIER = 5;
+
+export type UnitKind = 'turtle' | 'lobster' | 'octopus' | 'seahorse';
+export type Tier = 1 | 2 | 3 | 4 | 5;
+export type TileType = 'normal' | 'rock' | 'shell_econ';
+export type EnemyKind = 'crab' | 'stoneCrab' | 'swordfish' | 'jelly' | 'emperor' | 'crablet';
+export type TideMode = 'none' | 'gentle' | 'full';
+export type Tide = 'none' | 'high' | 'low';
+export type SkillId = 'vortex' | 'shield';
+export type Tag = 'light' | 'frost' | 'hammer' | 'tide' | 'pearl';
+export type BlessingId =
+  | 'haste' | 'bounceRay' | 'frostBubble' | 'armorHammer' | 'coralArmor'
+  | 'pearlRain' | 'gateHeal' | 'fastCharge' | 'wideInk' | 'waveCrit';
+export type SynergyId = 'frostRay' | 'thunderHammer';
+export type Phase = 'prep' | 'battle' | 'blessing' | 'won' | 'lost';
+
+export interface Unit {
+  id: number;
+  kind: UnitKind;
+  tier: Tier;
+  hp: number;
+  cooldown: number;
+  stun: number;
+  /** Hết máu thì nằm nghỉ tới hết đợt sóng, không mất quân. */
+  down: boolean;
+  /** Mốc thời gian (giây) cho hiệu ứng hoạt hình. */
+  attackedAt: number;
+  bornAt: number;
+}
+
+export interface Cell {
+  type: TileType;
+  unit: Unit | null;
+}
+
+export interface Enemy {
+  id: number;
+  kind: EnemyKind;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  cooldown: number;
+  slow: number;
+  slowPower: number;
+  freeze: number;
+  age: number;
+  special: number;
+  shield: number;
+  maxShield: number;
+  hitAt: number;
+  attackedAt: number;
+  /** Đã húc vào Cổng (không tính là bị hạ). */
+  leaked: boolean;
+}
+
+export interface Projectile {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  t: number;
+  duration: number;
+  damage: number;
+  radius: number;
+  tier: Tier;
+}
+
+export type BattleEvent =
+  | { type: 'summon'; cell: number }
+  | { type: 'merge'; cell: number; tier: Tier }
+  | { type: 'swap' }
+  | { type: 'sell'; cell: number; pearls: number }
+  | { type: 'full' }
+  | { type: 'poor' }
+  | { type: 'beam'; x: number; y: number; toY: number; frost: boolean; tier: Tier }
+  | { type: 'bounce'; x: number; y: number; x1: number; y1: number }
+  | { type: 'ink'; x: number; y: number; radius: number }
+  | { type: 'shot' }
+  | { type: 'smash'; x: number; y: number; radius: number; armored: boolean }
+  | { type: 'bump'; x: number; y: number }
+  | { type: 'bolt'; x: number; y: number; x1: number; y1: number }
+  | { type: 'zap'; x: number; y: number; radius: number }
+  | { type: 'damage'; x: number; y: number; amount: number; crit: boolean }
+  | { type: 'armorBreak'; x: number; y: number }
+  | { type: 'death'; x: number; y: number; kind: EnemyKind; pearls: number }
+  | { type: 'unitDown'; cell: number }
+  | { type: 'gateHit'; x: number }
+  | { type: 'econ'; cell: number; pearls: number }
+  | { type: 'vortex'; x: number; y: number }
+  | { type: 'shield' }
+  | { type: 'charged' }
+  | { type: 'waveStart' }
+  | { type: 'waveClear'; bonus: number }
+  | { type: 'blessing'; id: BlessingId }
+  | { type: 'won' }
+  | { type: 'lost' };
+
+export interface Spawn {
+  kind: EnemyKind;
+  count: number;
+  every: number;
+  after?: number;
+}
+
+export interface Level {
+  id: string;
+  units: UnitKind[];
+  pearls: number;
+  gateHp: number;
+  hpScale: number;
+  c2Chance: number;
+  shells: number[];
+  rocks?: number[];
+  tide: TideMode;
+  waves: Spawn[][];
+}
+
+export interface Stats {
+  earned: number;
+  spent: number;
+  summons: number;
+  smart: number;
+  merges: number;
+  skills: number;
+  maxTier: number;
+}
+
+export interface Battle {
+  level: Level;
+  phase: Phase;
+  cells: Cell[];
+  enemies: Enemy[];
+  projectiles: Projectile[];
+  queue: { at: number; kind: EnemyKind }[];
+  events: BattleEvent[];
+  wave: number;
+  time: number;
+  waveTime: number;
+  pearls: number;
+  gateHp: number;
+  gateShield: number;
+  charge: number;
+  blessings: BlessingId[];
+  offers: BlessingId[];
+  tide: Tide;
+  stats: Stats;
+  rng: () => number;
+  nextId: number;
+  /** Lần triệu hồi đầu của hướng dẫn: ép ra đúng loại vào đúng ô. */
+  scripted: { kind: UnitKind; cell: number } | null;
+}

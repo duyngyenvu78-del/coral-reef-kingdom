@@ -5,11 +5,11 @@ import { LanguageList } from './LanguageList.tsx';
 import { Modal } from './Modal.tsx';
 import { useSave } from './useSave.ts';
 
-export function SettingsModal({ onClose }: { onClose: () => void }) {
+export function SettingsModal({ onClose, onReplay }: { onClose: () => void; onReplay: () => void }) {
   const { t, chooseAuto } = useI18n();
   const save = useSave();
   const [confirming, setConfirming] = useState(false);
-  const [notice, setNotice] = useState<'settings.replaySoon' | 'settings.resetDone' | null>(null);
+  const [notice, setNotice] = useState<'settings.resetDone' | null>(null);
 
   const toggle = (key: 'sound' | 'music', label: string) => (
     <div className="row">
@@ -27,7 +27,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
       {toggle('music', t('settings.music'))}
       <h3>{t('settings.language')}</h3>
       <LanguageList />
-      <button className="btn pale wide" onClick={() => setNotice('settings.replaySoon')}>
+      <button className="btn pale wide" onClick={onReplay}>
         {t('settings.replay')}
       </button>
       {confirming ? (

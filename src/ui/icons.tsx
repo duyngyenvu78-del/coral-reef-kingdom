@@ -90,3 +90,57 @@ export const ShellIcon = () => (
     <rect x="8" y="18.500" width="8" height="3.500" rx="1.600" fill="#e79a22" />
   </svg>
 );
+
+export const PauseIcon = () => (
+  <Icon>
+    <path d="M8 5v14M16 5v14" strokeWidth="4.2" />
+  </Icon>
+);
+export const SummonIcon = () => (
+  <Icon>
+    <circle cx="10" cy="13" r="7" />
+    <circle cx="18" cy="6" r="3" />
+    <path d="M10 9.5v7M6.5 13h7" strokeWidth="2.8" />
+  </Icon>
+);
+export const LaunchIcon = () => (
+  <Icon>
+    <path d="M7 4.5 20 12 7 19.500z" fill="currentColor" />
+  </Icon>
+);
+export const RecoverIcon = () => (
+  <Icon>
+    <path d="M12 3v9m-4-3.500 4 4 4-4" strokeWidth="2.8" />
+    <path d="M3 14c1 5 5 7 9 7s8-2 9-7c-3 2-6 2.500-9 1-3 1.500-6 1-9-1z" fill="currentColor" />
+  </Icon>
+);
+export const VortexIcon = () => (
+  <Icon>
+    <path d="M12 12a2 2 0 1 1 2 2c-3 0-5-2-5-4.500S11.500 5 14.500 5 20 8 20 12s-3.500 8-8.500 8S3 16 3 11" />
+  </Icon>
+);
+export const ShieldIcon = () => (
+  <Icon>
+    <path d="M12 3 4 6v6c0 5 4 8 8 9 4-1 8-4 8-9V6z" />
+    <circle cx="12" cy="11.500" r="3" fill="currentColor" />
+  </Icon>
+);
+export const TideIcon = ({ up }: { up: boolean }) => (
+  <Icon>
+    <path d="M2 18c2.500-2.500 4.500-2.500 7 0s4.500 2.500 7 0 4.500-2.500 6 0" />
+    {up ? <path d="M12 13V3m-4 4 4-4 4 4" /> : <path d="M12 3v10m-4-4 4 4 4-4" />}
+  </Icon>
+);
+const TAG_PATHS = {
+  light: <path d="M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.500 2.500m7 7L18 18M18 6l-2.500 2.500m-7 7L6 18M12 10v4m-2-2h4" />,
+  frost: <path d="M12 2v20M3.500 7l17 10M20.500 7l-17 10M9 4l3 2.500L15 4M9 20l3-2.500 3 2.500" />,
+  hammer: <path d="m14 4 6 6-3.500 3.500-6-6zM12.500 9.500 4 18l2 2 8.500-8.500" />,
+  tide: <path d="M2 9c2.500-2.500 4.500-2.500 7 0s4.500 2.500 7 0 4.500-2.500 6 0M2 16c2.500-2.500 4.500-2.500 7 0s4.500 2.500 7 0 4.500-2.500 6 0" />,
+  pearl: (
+    <>
+      <circle cx="12" cy="12" r="7.500" fill="currentColor" />
+      <path d="M9 9.500c.8-1 1.800-1.500 3-1.500" stroke="#7a6bb0" />
+    </>
+  ),
+};
+export const TagIcon = ({ tag }: { tag: keyof typeof TAG_PATHS }) => <Icon>{TAG_PATHS[tag]}</Icon>;

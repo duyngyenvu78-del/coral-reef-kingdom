@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { playableStage } from '../game/reefWaves.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { SceneCanvas } from '../render/SceneCanvas.tsx';
 import { hasProgress, updateSave } from '../storage.ts';
@@ -10,13 +11,14 @@ import { useSave } from '../ui/useSave.ts';
 
 export const VERSION = 'v0.1';
 
-export function TitleScreen({ onPlay, onMap }: { onPlay: (stage: string) => void; onMap: () => void }) {
+export function TitleScreen({ onPlay, onMap, onReplay }: { onPlay: (stage: string) => void; onMap: () => void; onReplay: () => void }) {
   const { t, locale } = useI18n();
   const save = useSave();
   const stage = useRef<HTMLDivElement>(null);
   const [modal, setModal] = useState<Info | 'settings' | null>(null);
   const audible = save.sound || save.music;
-  const [chapter] = save.unlockedStage.split('-');
+  const current = playableStage(save.unlockedStage);
+  const [chapter] = current.split('-');
   const number = (n: number) => n.toLocaleString(locale);
   const close = () => setModal(null);
 
@@ -63,9 +65,9 @@ export function TitleScreen({ onPlay, onMap }: { onPlay: (stage: string) => void
       <div className="stage" ref={stage} />
 
       <div className="actions">
-        <button className="btn play" onClick={() => onPlay(save.unlockedStage)}>
+        <button className="btn play" onClick={() => onPlay(current)}>
           <FitText text={t(hasProgress(save) ? 'title.continue' : 'title.play')} className="play-main" />
-          <FitText text={`${t(`chapter.${chapter}` as 'chapter.1')} · ${save.unlockedStage}`} className="play-sub" />
+          <FitText text={`${t(`chapter.${chapter}.short` as 'chapter.1.short')} · ${current}`} className="play-sub" />
         </button>
         <div className="subrow">
           <button className="btn teal nav" onClick={onMap}>
@@ -84,7 +86,7 @@ export function TitleScreen({ onPlay, onMap }: { onPlay: (stage: string) => void
         <span className="version">{VERSION}</span>
       </div>
 
-      {modal === 'settings' && <SettingsModal onClose={close} />}
+      {modal === 'settings' && <SettingsModal onClose={close} onReplay={onReplay} />}
       {modal && modal !== 'settings' && <InfoModal kind={modal} onClose={close} />}
     </main>
   );

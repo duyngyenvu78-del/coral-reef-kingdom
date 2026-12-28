@@ -1,11 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
 import { sfx } from './audio/audio.ts';
-import { BattlePreview } from './screens/BattlePreview.tsx';
+import { BattleScreen } from './screens/BattleScreen.tsx';
 import { MapScreen } from './screens/MapScreen.tsx';
 import { SplashScreen } from './screens/SplashScreen.tsx';
 import { TitleScreen } from './screens/TitleScreen.tsx';
+import { updateSave } from './storage.ts';
 
-type Screen = { name: 'splash' | 'title' | 'map' } | { name: 'battle'; stage: string };
+type Screen = { name: 'splash' | 'title' | 'map' } | { name: 'battle'; stage: string; run: number };
 
 /** Chuyển cảnh bọt nước 0.35s; đổi màn ở giữa hiệu ứng. */
 const WIPE_MS = 350;
@@ -19,6 +20,7 @@ export function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'splash' });
   const [wiping, setWiping] = useState(false);
   const busy = useRef(false);
+  const runs = useRef(0);
 
   const go = useCallback((next: Screen) => {
     if (busy.current) return;
@@ -34,15 +36,20 @@ export function App() {
 
   const toTitle = useCallback(() => go({ name: 'title' }), [go]);
   const toMap = () => go({ name: 'map' });
-  const play = (stage: string) => go({ name: 'battle', stage });
+  // `run` đổi mỗi lần để Thử lại dựng trận mới.
+  const play = (stage: string) => go({ name: 'battle', stage, run: ++runs.current });
+  const replay = () => {
+    updateSave({ ftueDone: false });
+    play('1-1');
+  };
 
   return (
     <div className="backdrop">
       <div className="frame">
         {screen.name === 'splash' && <SplashScreen onDone={toTitle} />}
-        {screen.name === 'title' && <TitleScreen onPlay={play} onMap={toMap} />}
-        {screen.name === 'map' && <MapScreen onBack={toTitle} onPlay={play} />}
-        {screen.name === 'battle' && <BattlePreview stage={screen.stage} onHome={toTitle} onMap={toMap} />}
+        {screen.name === 'title' && <TitleScreen onPlay={play} onMap={toMap} onReplay={replay} />}
+        {screen.name === 'map' && <MapScreen onBack={toTitle} onPlay={play} onReplay={replay} />}
+        {screen.name === 'battle' && <BattleScreen key={screen.run} stage={screen.stage} onPlay={play} onMap={toMap} />}
         {wiping && (
           <div className="wipe" aria-hidden="true">
             {BUBBLES.map((style, i) => (

@@ -1,7 +1,7 @@
 /**
  * Cảnh đại dương 6 lớp: 1) gradient sâu, 2) tia nắng, 3) rạn xa + cá + phù du,
- * 4) cổng ngọc trai (hoặc bàn 5×4), 5) thủ lĩnh, 6) bọt khí.
- * Lớp tĩnh được cache offscreen theo devicePixelRatio.
+ * 4) cổng ngọc trai, 5) thủ lĩnh, 6) bọt khí.
+ * Lớp tĩnh được cache offscreen theo devicePixelRatio. Màn đánh dùng battleCanvas.ts.
  */
 import {
   anemone, brainCoral, BUILDING_SLOTS, contactShadow, CORAL, coralBranch, drawUnit, ellipse,
@@ -9,15 +9,12 @@ import {
 } from './reefArt.ts';
 import { getSprite, loadSprites } from './spriteLoader.ts';
 
-export type SceneMode = 'splash' | 'title' | 'battle';
+export type SceneMode = 'splash' | 'title';
 export interface Rect { x: number; y: number; w: number; h: number }
-
-export const BOARD_COLS = 5;
-export const BOARD_ROWS = 4;
 
 type Surface = HTMLCanvasElement;
 
-function surface(w: number, h: number, scale: number): [Surface, Ctx] {
+export function surface(w: number, h: number, scale: number): [Surface, Ctx] {
   const el = document.createElement('canvas');
   el.width = Math.max(1, Math.ceil(w * scale));
   el.height = Math.max(1, Math.ceil(h * scale));
@@ -26,7 +23,7 @@ function surface(w: number, h: number, scale: number): [Surface, Ctx] {
   return [el, c];
 }
 
-function backdrop(c: Ctx, w: number, h: number) {
+export function backdrop(c: Ctx, w: number, h: number) {
   const g = c.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, '#b4f6ec');
   g.addColorStop(0.12, '#52d6da');
@@ -44,7 +41,7 @@ function backdrop(c: Ctx, w: number, h: number) {
 }
 
 /** Rạn xa: vẽ ở độ phân giải thấp rồi phóng lên nên mờ mềm mà không cần filter. */
-function farReef(c: Ctx, w: number, h: number, horizon: number) {
+export function farReef(c: Ctx, w: number, h: number, horizon: number) {
   for (const [dy, color, amp, seed] of [[-46, 'rgba(24,122,166,.55)', 70, 5], [6, 'rgba(10,82,128,.7)', 48, 19]] as const) {
     const [layer, l] = surface(w, h, 0.22);
     const rand = rng(seed);
@@ -68,7 +65,7 @@ function farReef(c: Ctx, w: number, h: number, horizon: number) {
   }
 }
 
-function sandFloor(c: Ctx, w: number, h: number, top: number) {
+export function sandFloor(c: Ctx, w: number, h: number, top: number) {
   const g = c.createLinearGradient(0, top, 0, h);
   g.addColorStop(0, '#8fd9c4');
   g.addColorStop(0.16, '#e9e6bd');
@@ -105,7 +102,7 @@ function sandFloor(c: Ctx, w: number, h: number, top: number) {
 }
 
 /** San hô tiền cảnh ở hai mép dưới. */
-function foreground(c: Ctx, w: number, y: number, u: number) {
+export function foreground(c: Ctx, w: number, y: number, u: number) {
   for (const side of [-1, 1]) {
     const x = side < 0 ? 0 : w;
     const at = (dx: number) => x - side * dx * u;
@@ -113,107 +110,6 @@ function foreground(c: Ctx, w: number, y: number, u: number) {
     brainCoral(c, at(52), y + 34 * u, 27 * u, side < 0 ? CORAL.violet : CORAL.teal);
     anemone(c, at(16), y + 56 * u, 27 * u, side < 0 ? CORAL.gold : CORAL.pink);
     rock(c, at(92), y + 54 * u, 36 * u, 18 * u);
-  }
-}
-
-export interface Board {
-  /** Bốn góc mặt trên của ô (cột, hàng). */
-  cell(col: number, row: number): [number, number][];
-  unit(col: number, row: number): { x: number; y: number; size: number };
-}
-
-/** Bàn 5×4 phối cảnh nhẹ: hàng xa hẹp hơn hàng gần. */
-export function boardLayout(stage: Rect): Board & { x: number; y: number; w: number; h: number } {
-  const w = Math.min(stage.w - 22, (stage.h - 40) * 1.22, 720);
-  const h = w * 0.72;
-  const x = stage.x + (stage.w - w) / 2;
-  const y = stage.y + Math.max(30, (stage.h - h) / 2);
-  const scaleAt = (v: number) => 0.84 + 0.16 * v;
-  const point = (u: number, v: number): [number, number] => [x + w / 2 + (u - 0.5) * w * scaleAt(v), y + h * (v * 0.86 + 0.14 * v * v)];
-  const cell = (col: number, row: number) => {
-    const g = 0.012;
-    const u0 = col / BOARD_COLS + g;
-    const u1 = (col + 1) / BOARD_COLS - g;
-    const v0 = row / BOARD_ROWS + g;
-    const v1 = (row + 1) / BOARD_ROWS - g * 2.4;
-    return [point(u0, v0), point(u1, v0), point(u1, v1), point(u0, v1)];
-  };
-  const unit = (col: number, row: number) => {
-    const q = cell(col, row);
-    const size = q[2][0] - q[3][0];
-    return { x: (q[3][0] + q[2][0]) / 2, y: q[3][1] - (q[3][1] - q[0][1]) * 0.2, size: size * 0.98 };
-  };
-  return { x, y, w, h, cell, unit };
-}
-
-function quad(c: Ctx, q: [number, number][], r: number) {
-  c.beginPath();
-  for (let i = 0; i < 4; i++) {
-    const a = q[i];
-    const b = q[(i + 1) % 4];
-    if (i === 0) c.moveTo((q[3][0] + a[0]) / 2, (q[3][1] + a[1]) / 2);
-    c.arcTo(a[0], a[1], b[0], b[1], r);
-  }
-  c.closePath();
-}
-
-function terrace(c: Ctx, stage: Rect) {
-  const board = boardLayout(stage);
-  const { x, y, w, h } = board;
-  const pad = w * 0.035;
-  const depth = w * 0.06;
-  const outline: [number, number][] = [
-    [x + w * 0.08 - pad, y - pad], [x + w * 0.92 + pad, y - pad], [x + w + pad, y + h + pad], [x - pad, y + h + pad],
-  ];
-  contactShadow(c, x + w / 2 + 14, y + h + depth, w * 0.66, h * 0.2, 0.55);
-  // thân thềm
-  c.save();
-  c.translate(0, depth);
-  quad(c, outline, 22);
-  const side = c.createLinearGradient(x, 0, x + w, 0);
-  side.addColorStop(0, '#c5608c');
-  side.addColorStop(0.4, '#e3849f');
-  side.addColorStop(1, '#6f2f6c');
-  c.fillStyle = side;
-  c.fill();
-  c.restore();
-  quad(c, outline, 22);
-  const top = c.createLinearGradient(x, y, x + w, y + h);
-  top.addColorStop(0, '#ffd9d2');
-  top.addColorStop(0.5, '#f59ab2');
-  top.addColorStop(1, '#b55a94');
-  c.fillStyle = top;
-  c.fill();
-  c.strokeStyle = 'rgba(255,255,255,.7)';
-  c.lineWidth = 1.5;
-  c.stroke();
-  for (let row = 0; row < BOARD_ROWS; row++)
-    for (let col = 0; col < BOARD_COLS; col++) {
-      const q = board.cell(col, row);
-      const lift = w * 0.022;
-      c.save();
-      c.translate(0, lift);
-      quad(c, q, 9);
-      c.fillStyle = '#3f7f8e';
-      c.fill();
-      c.restore();
-      quad(c, q, 9);
-      const g = c.createLinearGradient(q[0][0], q[0][1], q[2][0], q[2][1]);
-      const even = (row + col) % 2 === 0;
-      g.addColorStop(0, even ? '#fbfff0' : '#e2fbf3');
-      g.addColorStop(1, even ? '#b9e0c6' : '#8fcdc4');
-      c.fillStyle = g;
-      c.fill();
-      c.strokeStyle = 'rgba(255,255,255,.85)';
-      c.lineWidth = 1;
-      c.stroke();
-    }
-  for (const s of [-1, 1]) {
-    const edge = s < 0 ? x - pad * 0.4 : x + w + pad * 0.4;
-    coralBranch(c, s < 0 ? x + w * 0.08 : x + w * 0.92, y - pad, w * 0.2, s < 0 ? CORAL.orange : CORAL.violet, s < 0 ? 9 : 31);
-    brainCoral(c, edge, y + h + depth * 1.3, w * 0.075, s < 0 ? CORAL.teal : CORAL.pink);
-    pearl(c, s < 0 ? x + w * 0.09 - pad : x + w * 0.91 + pad, y - pad * 0.6, w * 0.022);
-    anemone(c, x + w / 2 + s * w * 0.2, y - pad, w * 0.045, s < 0 ? CORAL.pink : CORAL.gold);
   }
 }
 
@@ -232,7 +128,6 @@ const LEADERS: [UnitId, number, number, number][] = [
   ['octopus', -38, 62, 92],
   ['lobster', 52, 68, 98],
 ];
-const BOARD_UNITS: [UnitId, number, number][] = [['seahorse', 3, 1], ['turtle', 0, 2], ['octopus', 2, 2], ['lobster', 4, 3]];
 
 export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, getStage: () => Rect | null) {
   const c = canvas.getContext('2d', { alpha: false })!;
@@ -290,7 +185,7 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
     stage = getStage() ?? { x: 0, y: 0, w: W, h: H };
 
     const layout = titleLayout(stage);
-    const horizon = mode === 'title' ? layout.ground - 24 * layout.u : mode === 'battle' ? stage.y + 40 : H * 0.8;
+    const horizon = mode === 'title' ? layout.ground - 24 * layout.u : H * 0.8;
     const [b, bctx] = surface(W, H, dpr);
     backdrop(bctx, W, H);
     farReef(bctx, W, H, horizon);
@@ -298,29 +193,21 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
     back = b;
 
     mid = null;
-    if (mode !== 'splash') {
+    if (mode === 'title') {
       const [m, mc] = surface(W, H, dpr);
-      if (mode === 'title') {
-        const { u, cx, ground } = layout;
-        mc.save();
-        mc.translate(cx, ground);
-        mc.scale(u, u);
-        for (const [id, [sx, sy]] of Object.entries(BUILDING_SLOTS)) {
-          const sprite = getSprite('buildings', id);
-          if (sprite) mc.drawImage(sprite, sx - 40, sy - 80, 80, 80);
-        }
-        rock(mc, -172, -40, 54, 30);
-        rock(mc, 174, -34, 50, 28);
-        pearlGate(mc);
-        mc.restore();
-        foreground(mc, W, Math.min(H - 56, ground + 112 * u), Math.min(u, 1.2));
-      } else {
-        terrace(mc, stage);
-        const board = boardLayout(stage);
-        const below = stage.y + stage.h - (board.y + board.h);
-        // Chỉ thêm san hô khi dưới thềm còn đủ chỗ.
-        if (below > 90) foreground(mc, W, board.y + board.h + below * 0.45, Math.min(1.1, below / 170));
+      const { u, cx, ground } = layout;
+      mc.save();
+      mc.translate(cx, ground);
+      mc.scale(u, u);
+      for (const [id, [sx, sy]] of Object.entries(BUILDING_SLOTS)) {
+        const sprite = getSprite('buildings', id);
+        if (sprite) mc.drawImage(sprite, sx - 40, sy - 80, 80, 80);
       }
+      rock(mc, -172, -40, 54, 30);
+      rock(mc, 174, -34, 50, 28);
+      pearlGate(mc);
+      mc.restore();
+      foreground(mc, W, Math.min(H - 56, ground + 112 * u), Math.min(u, 1.2));
       mid = m;
     }
   }
@@ -412,12 +299,6 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
       c.restore();
       for (const [id, dx, dy, size] of LEADERS)
         drawUnit(c, id, cx + dx * u, ground + dy * u, size * 1.08 * u, t, getSprite('units', id));
-    } else if (mode === 'battle') {
-      const board = boardLayout(stage);
-      for (const [id, col, row] of BOARD_UNITS) {
-        const at = board.unit(col, row);
-        drawUnit(c, id, at.x, at.y, at.size, t, getSprite('units', id));
-      }
     } else {
       splashShell(t);
     }

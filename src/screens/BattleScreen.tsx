@@ -1,0 +1,570 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { sfx } from '../audio/audio.ts';
+import { ftueStep, type FtueStep } from '../game/ftue.ts';
+import { BLESSING, synergiesOf, SYNERGIES, tagsOf } from '../game/reefBlessings.ts';
+import {
+  castSkill, chooseBlessing, createBattle, drop, sell, sellValue, starsFor, startWave, step, summon, summonCost,
+} from '../game/reefEngine.ts';
+import { levelById, nextStage } from '../game/reefWaves.ts';
+import type { Battle, BattleEvent, BlessingId, SkillId } from '../game/reefTypes.ts';
+import { settle } from '../game/rewards.ts';
+import { useI18n } from '../i18n/I18nProvider.tsx';
+import { createBattleView, type ViewState } from '../render/battleCanvas.ts';
+import { getSave, updateSave } from '../storage.ts';
+import { FitText } from '../ui/FitText.tsx';
+import { FtueHand, type Point } from '../ui/FtueHand.tsx';
+import {
+  CloseIcon, LaunchIcon, PauseIcon, PearlIcon, RecoverIcon, ShellIcon, ShieldIcon, SummonIcon, TagIcon, TideIcon, VortexIcon,
+} from '../ui/icons.tsx';
+import { useSave } from '../ui/useSave.ts';
+
+const DT = 1 / 30;
+const HITSTOP = 0.035;
+
+/** Phần trạng thái mà HUD cần; chỉ render lại React khi nó đổi. */
+function snapshot(b: Battle) {
+  const boss = b.enemies.find((e) => e.kind === 'emperor');
+  return {
+    phase: b.phase,
+    wave: b.wave,
+    pearls: b.pearls,
+    cost: summonCost(b),
+    charge: Math.floor(b.charge),
+    tide: b.tide,
+    blessings: b.blessings.join(),
+    offers: b.offers.join(),
+    board: b.cells.map((c) => c.unit?.id ?? c.type).join(),
+    boss: boss ? [Math.ceil((boss.hp / boss.maxHp) * 100), Math.ceil((boss.shield / boss.maxShield) * 100)] : null,
+  };
+}
+type Hud = ReturnType<typeof snapshot>;
+
+interface Result {
+  won: boolean;
+  stars: number;
+  pearls: number;
+  shells: number;
+}
+
+/** Sự kiện trận → âm thanh, rung khung, khựng hình. */
+function feedback(e: BattleEvent, view: ReturnType<typeof createBattleView>, hitstop: { left: number; last: number }) {
+  view.push(e);
+  const freeze = () => {
+    const now = performance.now();
+    if (now - hitstop.last < 260) return;
+    hitstop.last = now;
+    hitstop.left = HITSTOP;
+  };
+  switch (e.type) {
+    case 'summon': return sfx('summon');
+    case 'merge':
+      sfx('merge', 2 ** (((e.tier - 2) * 3) / 12));
+      view.shake(3 + e.tier);
+      return freeze();
+    case 'smash':
+      sfx('hammer');
+      if (e.armored) {
+        view.shake(4);
+        freeze();
+      }
+      return;
+    case 'shot': return sfx('ink');
+    case 'beam': return sfx('ray');
+    case 'zap': return sfx('zap');
+    case 'gateHit':
+      sfx('gate');
+      return view.shake(6);
+    case 'full': case 'poor': return sfx('deny');
+    case 'sell': case 'econ': return sfx('coin');
+    case 'charged': return sfx('charged');
+    case 'vortex': return sfx('vortex');
+    case 'shield': return sfx('shield');
+    case 'blessing': return sfx('card');
+    case 'won': return sfx('win');
+    case 'lost': return sfx('lose');
+  }
+}
+
+export function BattleScreen({ stage, onPlay, onMap }: { stage: string; onPlay: (stage: string) => void; onMap: () => void }) {
+  const { t, locale } = useI18n();
+  const save = useSave();
+  const level = levelById(stage)!;
+  const [ftue, setFtue] = useState(() => stage === '1-1' && !getSave().ftueDone);
+  const battle = useRef<Battle>(null);
+  battle.current ??= createBattle(level, (Date.now() % 1e9) | 0, ftue);
+  const b = battle.current;
+
+  const root = useRef<HTMLElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const area = useRef<HTMLDivElement>(null);
+  const recover = useRef<HTMLButtonElement>(null);
+  const summonBtn = useRef<HTMLButtonElement>(null);
+  const launchBtn = useRef<HTMLButtonElement>(null);
+  const view = useRef<ReturnType<typeof createBattleView>>(null);
+  const ui = useRef<ViewState>({ selected: null, drag: null, aim: null, hintUntil: 0 });
+  const press = useRef<{ cell: number; x: number; y: number; wasSelected: number | null } | null>(null);
+  const run = useRef({ speed: 1, paused: false, aiming: false, held: false });
+
+  const [hud, setHud] = useState<Hud>(() => snapshot(b));
+  const [speed, setSpeed] = useState(1);
+  const [paused, setPaused] = useState(false);
+  const [skill, setSkill] = useState<SkillId>('vortex');
+  const [aiming, setAiming] = useState(false);
+  const [selling, setSelling] = useState<number | null>(null);
+  const [shake, setShake] = useState<{ id: number; what: 'full' | 'poor' } | null>(null);
+  const [result, setResult] = useState<Result | null>(null);
+  const [blessReady, setBlessReady] = useState(false);
+  const [hand, setHand] = useState<{ step: number; at: Point; to?: Point; close: Point } | null>(null);
+  run.current = { speed, paused: paused || run.current.held, aiming, held: run.current.held };
+  const skillRef = useRef(skill);
+  skillRef.current = skill;
+
+  const finishFtue = useCallback(() => {
+    setFtue(false);
+    setHand(null);
+    updateSave({ ftueDone: true });
+  }, []);
+
+  // ── Vòng lặp: mô phỏng bước cố định, vẽ mỗi khung hình ──
+  useEffect(() => {
+    const scene = createBattleView(canvas.current!, () => {
+      const el = area.current;
+      return el ? { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight } : null;
+    });
+    view.current = scene;
+    scene.resize();
+    const observer = new ResizeObserver(() => scene.resize());
+    observer.observe(canvas.current!);
+    observer.observe(area.current!);
+    const hitstop = { left: 0, last: 0 };
+    let raf = 0;
+    let previous = performance.now();
+    let acc = 0;
+    let shown = '';
+    const frame = (ms: number) => {
+      const real = Math.min(0.1, Math.max(0, (ms - previous) / 1000));
+      previous = ms;
+      if (hitstop.left > 0) hitstop.left -= real;
+      else if (!run.current.paused) {
+        acc += real * run.current.speed;
+        for (; acc >= DT; acc -= DT) step(b, DT);
+      }
+      for (const e of b.events.splice(0)) {
+        feedback(e, scene, hitstop);
+        if (e.type === 'full' || e.type === 'poor') setShake({ id: ms, what: e.type });
+        if (e.type === 'full') ui.current.hintUntil = performance.now() + 1400;
+        if (e.type === 'won' || e.type === 'lost') {
+          const won = e.type === 'won';
+          const stars = won ? starsFor(b) : 0;
+          const reward = settle(getSave(), stage, won, stars);
+          updateSave(reward.patch);
+          setFtue(false);
+          setTimeout(() => setResult({ won, stars, pearls: reward.pearls, shells: reward.shells }), 900);
+        }
+      }
+      scene.draw(b, ui.current);
+      const next = snapshot(b);
+      const json = JSON.stringify(next);
+      if (json !== shown) {
+        shown = json;
+        setHud(next);
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    const onHide = () => document.hidden && b.phase === 'battle' && setPaused(true);
+    document.addEventListener('visibilitychange', onHide);
+    // Móc cho scripts/shots.mjs: chỉ bật khi URL có ?debug=1.
+    if (new URLSearchParams(window.location.search).has('debug'))
+      Object.assign(window, { __battle: { state: b, cellPos: scene.cellPos, hold: (on: boolean) => (run.current.paused = run.current.held = on) } });
+    return () => {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', onHide);
+      scene.destroy();
+    };
+  }, [b, stage]);
+
+  // Thẻ Chúc Phúc hiện sau khi hiệu ứng hết đợt sóng kịp chạy.
+  useEffect(() => {
+    if (hud.phase !== 'blessing') return setBlessReady(false);
+    const id = setTimeout(() => setBlessReady(true), 700);
+    return () => clearTimeout(id);
+  }, [hud.phase]);
+
+  // ── Hướng dẫn 3 bước ──
+  const guide: FtueStep | null = ftue ? ftueStep(b) : null;
+  const guideKey = guide ? JSON.stringify(guide) : '';
+  useLayoutEffect(() => {
+    if (!guide) return setHand(null);
+    const place = () => {
+      const scene = view.current;
+      const host = root.current;
+      if (!scene || !host) return;
+      const base = host.getBoundingClientRect();
+      const scale = base.width / host.offsetWidth || 1;
+      const center = (el: HTMLElement): Point => {
+        const r = el.getBoundingClientRect();
+        return { x: (r.left + r.width / 2 - base.left) / scale, y: (r.top + r.height / 2 - base.top) / scale };
+      };
+      const board = scene.boardRect();
+      const close = { x: board.right - 22, y: board.top - 34 };
+      if (guide.step === 2) {
+        const from = scene.cellPos(guide.from);
+        const to = scene.cellPos(guide.to);
+        setHand({ step: 2, at: { x: from.x, y: from.y }, to: { x: to.x, y: to.y }, close });
+      } else {
+        const el = guide.step === 1 ? summonBtn.current : launchBtn.current;
+        if (el) setHand({ step: guide.step, at: center(el), close });
+      }
+    };
+    place();
+    const id = setTimeout(place, 450);
+    window.addEventListener('resize', place);
+    return () => {
+      clearTimeout(id);
+      window.removeEventListener('resize', place);
+    };
+  }, [guideKey, locale]);
+
+  // ── Thao tác trên sân: kéo-thả và chạm-chạm ──
+  const point = (e: { clientX: number; clientY: number }) => {
+    const el = canvas.current!;
+    const r = el.getBoundingClientRect();
+    const k = el.offsetWidth / r.width || 1;
+    return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k };
+  };
+  const over = (el: HTMLElement | null, e: { clientX: number; clientY: number }) => {
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  };
+  const select = (cell: number | null) => {
+    ui.current.selected = cell;
+    setSelling(cell);
+  };
+  const occupied = (i: number) => !!b.cells[i].unit || b.cells[i].type === 'shell_econ';
+
+  const cast = (p: Point) => {
+    const w = view.current!.toWorld(p.x, p.y);
+    if (castSkill(b, skillRef.current, w.x, w.y)) {
+      setAiming(false);
+      ui.current.aim = null;
+    }
+  };
+
+  const onDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const p = point(e);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (run.current.aiming) {
+      ui.current.aim = p;
+      return;
+    }
+    const cell = view.current!.cellAt(p.x, p.y);
+    if (cell === null) return select(null);
+    press.current = { cell, x: p.x, y: p.y, wasSelected: ui.current.selected };
+  };
+  const onMove = (e: ReactPointerEvent) => {
+    const p = point(e);
+    if (run.current.aiming) {
+      if (e.buttons || e.pointerType === 'mouse') ui.current.aim = p;
+      return;
+    }
+    const start = press.current;
+    if (!start || !occupied(start.cell)) return;
+    if (ui.current.drag || Math.hypot(p.x - start.x, p.y - start.y) > 9) {
+      ui.current.drag = { from: start.cell, ...p };
+      setSelling(start.cell);
+    }
+  };
+  const onUp = (e: ReactPointerEvent) => {
+    const p = point(e);
+    if (run.current.aiming) return cast(p);
+    const start = press.current;
+    press.current = null;
+    if (!start) return;
+    const dragged = ui.current.drag;
+    ui.current.drag = null;
+    const cell = view.current!.cellAt(p.x, p.y);
+    if (dragged) {
+      if (over(recover.current, e)) sell(b, start.cell);
+      else if (cell !== null) drop(b, start.cell, cell);
+      return select(null);
+    }
+    const from = start.wasSelected;
+    if (from !== null && from !== start.cell && b.cells[from].unit && b.cells[start.cell].type === 'normal') {
+      drop(b, from, start.cell);
+      return select(null);
+    }
+    select(from === start.cell || !occupied(start.cell) ? null : start.cell);
+  };
+  const onCancel = () => {
+    press.current = null;
+    ui.current.drag = null;
+    ui.current.aim = null;
+  };
+
+  const charged = hud.charge >= 100 && hud.phase === 'battle';
+  useEffect(() => {
+    if (!charged) {
+      setAiming(false);
+      ui.current.aim = null;
+    }
+  }, [charged]);
+
+  const blessings = hud.blessings ? (hud.blessings.split(',') as BlessingId[]) : [];
+  const tags = tagsOf(blessings);
+  const active = synergiesOf(blessings);
+  const offers = hud.offers ? (hud.offers.split(',') as BlessingId[]) : [];
+  const fighting = hud.phase === 'battle';
+  const sellCell = selling !== null ? b.cells[selling] : null;
+  const sellPrice = sellCell?.unit ? sellValue(sellCell.unit.tier) : sellCell?.type === 'shell_econ' ? sellValue(1) : null;
+  const next = nextStage(stage);
+  const number = (n: number) => n.toLocaleString(locale);
+
+  return (
+    <main className="screen battle" ref={root}>
+      <canvas ref={canvas} className="scene field" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} />
+
+      <header className="topbar hud-top">
+        <button className="btn icon glass" aria-label={t('battle.pause')} onClick={() => setPaused(true)}>
+          <PauseIcon />
+        </button>
+        <div className="hud-title">
+          <h1>
+            <FitText text={`${t('map.stage', { s: stage })} · ${t('battle.wave', { n: Math.min(hud.wave + 1, level.waves.length), total: level.waves.length })}`} />
+          </h1>
+          <div className={`chips ${tags.length + active.length >= 3 ? 'tight' : ''}`}>
+            {hud.tide !== 'none' && (
+              <span className={`chip tide ${hud.tide}`}>
+                <TideIcon up={hud.tide === 'high'} />
+                <b>{t(`tide.${hud.tide}`)}</b>
+              </span>
+            )}
+            {tags.map((tag) => (
+              <span key={tag} className={`chip tag ${tag}`}>
+                <TagIcon tag={tag} />
+              </span>
+            ))}
+            {active.map((id) => (
+              <span key={id} className="chip synergy" title={t(`synergy.${id}`)} aria-label={t(`synergy.${id}`)}>
+                {SYNERGIES.find((s) => s.id === id)!.needs.map((tag) => (
+                  <TagIcon key={tag} tag={tag} />
+                ))}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="purse">
+          <span key={shake?.what === 'poor' ? shake.id : 0} className={`pill ${shake?.what === 'poor' ? 'nope' : ''}`} aria-label={`${t('currency.pearls')}: ${hud.pearls}`}>
+            <PearlIcon />
+            <b>{number(hud.pearls)}</b>
+          </span>
+          <span className="pill" aria-label={`${t('currency.shells')}: ${save.shells}`}>
+            <ShellIcon />
+            <b>{number(save.shells)}</b>
+          </span>
+        </div>
+      </header>
+
+      <div className="stage" ref={area}>
+        {hud.boss && (
+          <div className="boss">
+            <FitText text={t('enemy.emperor')} />
+            <span className="meter">
+              <i style={{ width: `${Math.max(0, hud.boss[0])}%` }} />
+              <em style={{ width: `${Math.max(0, hud.boss[1])}%` }} />
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="controls">
+        <button
+          ref={summonBtn}
+          key={shake?.what === 'full' || shake?.what === 'poor' ? shake.id : 'summon'}
+          className={`btn ctl teal summon ${shake ? 'nope' : ''} ${hud.pearls < hud.cost ? 'dim' : ''}`}
+          onClick={() => summon(b)}
+        >
+          <SummonIcon />
+          <FitText text={t('battle.summon')} />
+          <span className="price">
+            <PearlIcon />
+            {hud.cost}
+          </span>
+        </button>
+
+        <div className="staff">
+          <div className="tabs" role="tablist" aria-label={t('staff.name')}>
+            {(['vortex', 'shield'] as const).map((id) => (
+              <button key={id} role="tab" aria-selected={skill === id} aria-label={t(`staff.${id}`)} className={`tab ${skill === id ? 'on' : ''}`} onClick={() => setSkill(id)}>
+                {id === 'vortex' ? <VortexIcon /> : <ShieldIcon />}
+              </button>
+            ))}
+          </div>
+          <button
+            className={`btn ctl violet charge ${charged ? 'ready' : ''} ${aiming ? 'aiming' : ''}`}
+            style={{ '--charge': `${hud.charge}%` } as React.CSSProperties}
+            aria-label={`${t('staff.name')} ${hud.charge}%`}
+            onPointerDown={(e) => {
+              if (!charged) return;
+              setAiming(!aiming);
+              ui.current.aim = null;
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              // Kéo thẳng từ nút lên chiến trường.
+              if (charged && e.buttons && !over(e.currentTarget, e)) {
+                setAiming(true);
+                ui.current.aim = point(e);
+              }
+            }}
+            onPointerUp={(e) => {
+              if (charged && !over(e.currentTarget, e) && over(area.current, e)) cast(point(e));
+            }}
+          >
+            <span className="ring">{skill === 'vortex' ? <VortexIcon /> : <ShieldIcon />}</span>
+            <FitText text={charged ? t(`staff.${skill}`) : `${hud.charge}%`} />
+          </button>
+        </div>
+
+        {fighting ? (
+          <button className="btn ctl gold speed" aria-label={t('battle.speed')} onClick={() => setSpeed(speed === 1 ? 2 : 1)}>
+            <span className={speed === 1 ? 'on' : ''}>×1</span>
+            <span className={speed === 2 ? 'on' : ''}>×2</span>
+          </button>
+        ) : (
+          <button
+            ref={launchBtn}
+            className="btn ctl coral"
+            disabled={hud.phase !== 'prep'}
+            onClick={() => {
+              if (ftue) finishFtue();
+              startWave(b);
+            }}
+          >
+            <LaunchIcon />
+            <FitText text={t('battle.launch')} />
+          </button>
+        )}
+
+        <button
+          ref={recover}
+          className={`btn ctl pale recover ${sellPrice !== null ? 'armed' : ''} ${shake?.what === 'full' ? 'nope' : ''}`}
+          onClick={() => {
+            if (selling !== null && sell(b, selling)) select(null);
+          }}
+        >
+          <RecoverIcon />
+          <FitText text={t('battle.recover')} />
+          {sellPrice !== null && (
+            <span className="price">
+              <PearlIcon />+{sellPrice}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {hand && (
+        <>
+          <FtueHand key={`${hand.step}`} at={hand.at} to={hand.to} />
+          <button className="btn icon glass ftue-skip" style={{ left: hand.close.x - 22, top: hand.close.y - 22 }} aria-label={t('btn.close')} onClick={finishFtue}>
+            <CloseIcon />
+          </button>
+        </>
+      )}
+
+      {blessReady && offers.length > 0 && (
+        <div className="veil">
+          <div className="modal card" role="dialog" aria-modal="true" aria-label={t('bless.title')}>
+            <header>
+              <h2>{t('bless.title')}</h2>
+            </header>
+            <div className="modal-body">
+              {offers.map((id) => {
+                const completes = synergiesOf([...blessings, id]).find((s) => !active.includes(s));
+                return (
+                  <button key={id} className={`blessing ${BLESSING[id].tag}`} data-id={id} onClick={() => chooseBlessing(b, id)}>
+                    <span className="gem">
+                      <TagIcon tag={BLESSING[id].tag} />
+                    </span>
+                    <span className="words">
+                      <strong>{t(`bless.${id}.name`)}</strong>
+                      <span>{t(`bless.${id}.desc`)}</span>
+                      {completes && <em>★ {t(`synergy.${completes}`)}</em>}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {paused && !result && (
+        <div className="veil">
+          <div className="modal card" role="dialog" aria-modal="true" aria-label={t('battle.paused')}>
+            <header>
+              <h2>{t('battle.paused')}</h2>
+            </header>
+            <div className="modal-body">
+              <button className="btn teal wide" onClick={() => setPaused(false)}>
+                {t('battle.resume')}
+              </button>
+              <button className="btn gold wide" onClick={() => onPlay(stage)}>
+                {t('battle.retry')}
+              </button>
+              <button className="btn pale wide" onClick={onMap}>
+                {t('btn.map')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {result && (
+        <div className="veil">
+          <div className={`modal card result ${result.won ? 'won' : 'lost'}`} role="dialog" aria-modal="true" aria-label={t(result.won ? 'battle.win' : 'battle.lose')}>
+            <header>
+              <h2>
+                <FitText text={t(result.won ? 'battle.win' : 'battle.lose')} />
+              </h2>
+            </header>
+            <div className="modal-body">
+              <div className="big-stars" aria-label={`${result.stars}/3`}>
+                {[1, 2, 3].map((n) => (
+                  <span key={n} className={n <= result.stars ? 'on' : ''}>
+                    ★
+                  </span>
+                ))}
+              </div>
+              <div className="rewards">
+                <span className="pill">
+                  <PearlIcon />
+                  <b>+{result.pearls}</b>
+                </span>
+                {result.shells > 0 && (
+                  <span className="pill">
+                    <ShellIcon />
+                    <b>+{result.shells}</b>
+                  </span>
+                )}
+              </div>
+              {result.won && levelById(next) && (
+                <button className="btn coral wide" data-act="next" onClick={() => onPlay(next)}>
+                  {t('battle.next')}
+                </button>
+              )}
+              <button className={`btn wide ${result.won ? 'gold' : 'coral'}`} data-act="retry" onClick={() => onPlay(stage)}>
+                {t('battle.retry')}
+              </button>
+              <button className="btn pale wide" data-act="map" onClick={onMap}>
+                {t('btn.map')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}

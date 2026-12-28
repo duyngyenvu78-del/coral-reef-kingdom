@@ -152,6 +152,313 @@ await run(OUT, async ({ base, send, evaluate, waitFor, tap, click, shot, step, r
       await layout();
     });
   }
+
+  // ───────── Prompt 2: trận đấu ─────────
+  const vets = { version: 2, ftueDone: true, pearls: 120, shells: 5, unlockedStage: '2-5', stars: { '1-1': 3 } };
+  const state = (expr) => evaluate(`(()=>{const b=__battle.state;return ${expr}})()`);
+  const spot = (i) => evaluate(`(()=>{const p=__battle.cellPos(${i}),r=document.querySelector('.field').getBoundingClientRect();return {x:r.left+p.x,y:r.top+p.y}})()`);
+  const mouse = (type, p, buttons = 1) => send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', buttons, clickCount: 1 });
+  const dragTo = async (a, z) => {
+    await mouse('mousePressed', a);
+    for (let i = 1; i <= 6; i++) await mouse('mouseMoved', { x: a.x + ((z.x - a.x) * i) / 6, y: a.y + ((z.y - a.y) * i) / 6 });
+    await mouse('mouseReleased', z, 0);
+    await sleep(150);
+  };
+  const centerOf = (sel) => evaluate(`(()=>{const r=document.querySelector('${sel}').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`);
+  /** Vào thẳng một màn qua Bản đồ. */
+  const enter = async (id, { w = 390, h = 844, lang = 'country=VN', save = vets } = {}) => {
+    await open(`?${lang}&debug=1`, w, h, save);
+    await go('.subrow .btn.teal', '.map');
+    await evaluate(`[...document.querySelectorAll('.node')].find(n=>n.textContent==='${id}').scrollIntoView({block:'center'})`);
+    await sleep(200);
+    await evaluate(`[...document.querySelectorAll('.node')].find(n=>n.textContent==='${id}').click()`);
+    await waitFor(`window.__battle && document.querySelector('.battle')`);
+    await sleep(900);
+  };
+  /** Xếp sẵn đội hình nhiều cấp để chụp. */
+  const squad = (list) => state(`(()=>{for(const [i,kind,tier] of ${JSON.stringify(list)})b.cells[i].unit={id:b.nextId++,kind,tier,hp:1e6,cooldown:0.3,stun:0,down:false,attackedAt:-9,bornAt:0};return 1})()`);
+  const SQUAD = [[5, 'turtle', 1], [6, 'turtle', 2], [7, 'lobster', 3], [8, 'lobster', 1], [10, 'octopus', 4], [12, 'turtle', 3], [16, 'seahorse', 5], [17, 'octopus', 2], [18, 'seahorse', 2]];
+  const battleLayout = async () => {
+    await layout();
+    const bad = await evaluate(`(()=>{const out=[];const f=document.querySelector('.frame').getBoundingClientRect();
+      const boxes=[...document.querySelectorAll('.hud-top>*,.controls .btn,.controls .tab')].map(e=>[e.className,e.getBoundingClientRect()]);
+      for(const [n,b] of boxes)if(b.left<f.left-1||b.right>f.right+1||b.bottom>f.bottom+1||b.top<f.top-1)out.push('lọt khung '+n);
+      for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i][1],b=boxes[j][1];
+        if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)out.push('đè nhau '+boxes[i][0]+' / '+boxes[j][0])}
+      const c=document.querySelector('.field').getBoundingClientRect();
+      for(const i of [0,4,15,19]){const p=__battle.cellPos(i),x=c.left+p.x,y=c.top+p.y;
+        if(document.elementFromPoint(x,y)!==document.querySelector('.field'))out.push('ô '+i+' bị che')}
+      return out})()`);
+    assert(!bad.length, bad.slice(0, 4).join(' | '));
+    // tên Boss phải nổi trên canvas, hàng icon một dòng
+    const hud = await evaluate(`(()=>{const out=[];const n=document.querySelector('.boss .fit>span');
+      if(n){const r=n.getBoundingClientRect();document.querySelector('.boss').style.pointerEvents='auto';
+        if(!document.querySelector('.boss').contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))out.push('tên Boss bị che');
+        document.querySelector('.boss').style.pointerEvents=''}
+      const mids=[...document.querySelectorAll('.chips>*')].map(e=>{const r=e.getBoundingClientRect();return r.top+r.height/2});if(mids.length&&Math.max(...mids)-Math.min(...mids)>6)out.push('icon rớt dòng');
+      return out})()`);
+    assert(!hud.length, hud.join(' | '));
+  };
+
+  await step('FTUE: 3 bước không chữ, không lớp tối, đủ UI, rồi tắt vĩnh viễn', async () => {
+    await open('?country=VN&debug=1');
+    await go('.btn.play', '.battle');
+    await waitFor(`document.querySelector('.ftue')`);
+    const clean = async (n) => {
+      await sleep(600);
+      const r = await evaluate(`({text:document.querySelector('.ftue').textContent.trim(),veil:!!document.querySelector('.veil'),pe:getComputedStyle(document.querySelector('.ftue')).pointerEvents,ctl:document.querySelectorAll('.controls .btn').length,skip:!!document.querySelector('.ftue-skip')})`);
+      assert(r.text === '' && !r.veil && r.pe === 'none' && r.ctl === 4 && r.skip, `bước ${n}: ${JSON.stringify(r)}`);
+      await battleLayout();
+      await shot(`390-ftue-${n}`);
+    };
+    await clean(1);
+    await click('.summon');
+    const units = await state(`b.cells.map((c,i)=>c.unit?[i,c.unit.kind,c.unit.tier]:null).filter(Boolean)`);
+    assert(JSON.stringify(units) === '[[6,"turtle",1],[7,"turtle",1]]', `triệu hồi đầu: ${JSON.stringify(units)}`);
+    await clean(2);
+    await dragTo(await spot(6), await spot(7));
+    assert((await state('b.cells[7].unit.tier')) === 2, 'kéo-thả không ghép');
+    await clean(3);
+    await click('.controls .btn.coral');
+    await sleep(300);
+    assert(!(await evaluate(`document.querySelector('.ftue')`)) && (await saved()).ftueDone, 'chưa tắt');
+    await enter('1-1', { save: await saved() });
+    assert(!(await evaluate(`document.querySelector('.ftue')`)), 'hiện lại');
+  });
+  await step('FTUE: nút × tắt ngay; "Xem lại hướng dẫn" mở lại 1-1', async () => {
+    await open('?country=VN&debug=1', 390, 844, vets);
+    await click('[aria-label="Cài đặt"]');
+    await evaluate(`[...document.querySelectorAll('.modal-body .btn.wide')][0].click()`);
+    await waitFor(`document.querySelector('.ftue')`);
+    await click('.ftue-skip');
+    assert(!(await evaluate(`document.querySelector('.ftue')`)) && (await saved()).ftueDone, 'không tắt');
+  });
+  await step('thao tác thật: chạm-chạm, hoán đổi, Thu Hồi, bàn đầy không trừ ngọc', async () => {
+    await enter('1-2');
+    await state(`(b.pearls=999,1)`);
+    await squad([[0, 'turtle', 1], [1, 'turtle', 1], [2, 'lobster', 1]]);
+    await sleep(200);
+    const tap2 = async (a, z) => {
+      for (const i of [a, z]) {
+        const p = await spot(i);
+        await tap(p.x, p.y);
+      }
+    };
+    await tap2(0, 1);
+    assert((await state('b.cells[1].unit?.tier')) === 2 && (await state('!b.cells[0].unit')), 'chạm-chạm không ghép');
+    await tap2(2, 12);
+    assert((await state(`b.cells[12].unit?.kind`)) === 'lobster', 'không dời được');
+    const before = await state('b.pearls');
+    await dragTo(await spot(12), await centerOf('.recover'));
+    assert((await state('!b.cells[12].unit')) && (await state('b.pearls')) === before + 6, 'kéo vào Thu Hồi');
+    const p = await spot(1);
+    await tap(p.x, p.y);
+    await click('.recover');
+    assert((await state('!b.cells[1].unit')) && (await state('b.pearls')) === before + 18, 'chạm Thu Hồi');
+    await squad(Array.from({ length: 20 }, (_, i) => [i, i % 2 ? 'turtle' : 'seahorse', 1]));
+    await sleep(150);
+    const rich = await state('b.pearls');
+    await click('.summon');
+    assert((await state('b.pearls')) === rich, 'bàn đầy vẫn trừ ngọc');
+    await shot('390-full-hint');
+  });
+  await step('cấp C1→C5 + giữa trận: tia sáng, cầu mực, Cua Đá, Cá Kiếm, Vỏ Sò Ngọc', async () => {
+    await enter('2-2');
+    await squad(SQUAD);
+    await click('.controls .btn.coral');
+    await state(`(()=>{const mk=(kind,x,y,hp)=>({id:b.nextId++,kind,x,y,hp,maxHp:hp,cooldown:1,slow:0,slowPower:0,freeze:0,age:3,special:9,shield:0,maxShield:0,hitAt:-9,attackedAt:-9,leaked:false});
+      b.queue=[{at:99,kind:'crab'}];b.enemies.push(mk('stoneCrab',1.5,-1.1,4000),mk('swordfish',3.5,-2.2,3000),mk('jelly',2.5,-1.7,3000),mk('crab',0.5,-0.7,3000),mk('crab',4.5,-1.4,3000));b.charge=100;return 1})()`);
+    await sleep(1300);
+    await waitFor(`__battle.state.projectiles.length>0`, 4000);
+    await sleep(150);
+    await battleLayout();
+    await shot('390-battle-mid');
+    await evaluate(`document.querySelector('.speed').click()`);
+    await sleep(100);
+    assert(await evaluate(`document.querySelector('.speed .on').textContent==='×2'`), 'không đổi ×2');
+  });
+  await step('Quyền Trượng: kéo từ nút lên sân (Lốc) và chạm chọn (Khiên); Tạm dừng', async () => {
+    const enemy = await state(`(b.charge=100, b.enemies[0].hp=1e5, b.stats.skills)`);
+    await sleep(200);
+    const target = await spot(2);
+    await dragTo(await centerOf('.charge'), { x: target.x, y: target.y - 90 });
+    assert((await state('b.stats.skills')) === enemy + 1, 'kéo thả Lốc không nổ');
+    await sleep(250);
+    await shot('390-vortex');
+    await state('(b.charge=100,1)');
+    await sleep(150);
+    await click('.tab[aria-label="Khiên"]');
+    await click('.charge');
+    await tap(target.x, target.y - 60);
+    assert((await state('b.gateShield')) > 0, 'Khiên không lên');
+    await click('[aria-label="Tạm dừng"]');
+    const t0 = await state('b.time');
+    await sleep(500);
+    assert((await state('b.time')) === t0, 'không dừng');
+  });
+  await step('modal 3 thẻ Chúc Phúc, chọn thẻ rồi về chuẩn bị', async () => {
+    await enter('2-1');
+    await squad(SQUAD);
+    await state(`(b.blessings.push('bounceRay'),1)`);
+    await click('.controls .btn.coral');
+    await state('(b.queue=[],b.enemies=[],1)');
+    await waitFor(`document.querySelectorAll('.blessing').length===3`);
+    await sleep(600);
+    await state(`(b.offers=['frostBubble','armorHammer','pearlRain'],1)`);
+    await sleep(500);
+    await layout();
+    await shot('390-blessing');
+    await click('.blessing[data-id="frostBubble"]');
+    assert((await state('b.phase')) === 'prep' && (await evaluate(`!!document.querySelector('.chip.synergy')`)), 'Hợp Kích không hiện');
+  });
+  const boss = async (name, opts) => {
+    await enter('2-5', opts);
+    await squad(SQUAD);
+    await state(`(b.wave=4,b.blessings.push('bounceRay','frostBubble','armorHammer'),1)`);
+    await click('.controls .btn.coral');
+    await waitFor(`__battle.state.enemies.some(e=>e.kind==='emperor')`);
+    await state(`(()=>{const e=b.enemies.find(e=>e.kind==='emperor');e.y=-1.6;e.age=3;e.special=0.2;return 1})()`);
+    await sleep(1500);
+    await battleLayout();
+    await shot(name);
+  };
+  await step('2-5 Boss Cua Hoàng Đế + Thủy Triều + Hợp Kích', async () => {
+    await boss('390-boss');
+    assert(await evaluate(`!!document.querySelector('.boss') && !!document.querySelector('.chip.tide')`), 'thiếu thanh Boss/Thủy Triều');
+  });
+  const finish = async (id, gate, name) => {
+    await enter(id);
+    await squad(SQUAD);
+    await state(`(b.wave=b.level.waves.length-1,b.gateHp=b.level.gateHp*${gate},1)`);
+    await click('.controls .btn.coral');
+    await state(gate > 0 ? '(b.queue=[],b.enemies=[],1)' : '(1)');
+    await waitFor(`document.querySelector('.result')`);
+    await sleep(900);
+    await layout();
+    await shot(name);
+  };
+  await step('Chiến thắng 3★: thưởng, mở màn kế, Màn tiếp, Chơi tiếp đúng màn', async () => {
+    await enter('1-2', { save: { ...vets, unlockedStage: '1-2', stars: { '1-1': 2 } } });
+    await state(`(b.wave=b.level.waves.length-1,1)`);
+    await click('.controls .btn.coral');
+    await state('(b.queue=[],b.enemies=[],1)');
+    await waitFor(`document.querySelector('.result')`);
+    await sleep(900);
+    await shot('390-win');
+    const s = await saved();
+    assert(s.stars['1-2'] === 3 && s.unlockedStage === '1-3' && s.pearls > 120 && s.shells > 5, JSON.stringify(s));
+    await click('[data-act="next"]');
+    await waitFor(`__battle.state.level.id==='1-3'`);
+    await click('[aria-label="Tạm dừng"]');
+    await click('.modal-body .pale');
+    await waitFor(`document.querySelector('.map')`);
+    await sleep(500);
+    await click('[aria-label="Quay lại"]');
+    await waitFor(`document.querySelector('.title')`);
+    await sleep(500);
+    const label = await evaluate(`document.querySelector('.play-sub').textContent`);
+    assert(label === 'Vịnh Nắng · 1-3', label);
+    await shot('390-continue');
+  });
+  await step('1★ và thua', async () => {
+    await finish('1-4', 0.3, '390-win-1star');
+    assert((await evaluate(`document.querySelectorAll('.big-stars .on').length`)) === 1, 'sai sao');
+    await enter('1-1');
+    await click('.controls .btn.coral');
+    await state(`(b.gateHp=1,b.enemies.push({id:999,kind:'crab',x:0.5,y:4.2,hp:50,maxHp:50,cooldown:0,slow:0,slowPower:0,freeze:0,age:1,special:9,shield:0,maxShield:0,hitAt:-9,attackedAt:-9,leaked:false}),1)`);
+    await waitFor(`document.querySelector('.result.lost')`);
+    await sleep(300);
+    await shot('390-lose');
+    await click('[data-act="retry"]');
+    await waitFor(`__battle.state.phase==='prep' && !document.querySelector('.result')`);
+  });
+  await step('?country=JP: chuẩn bị, giữa trận, Boss, Chúc Phúc', async () => {
+    await boss('390-boss-ja', { lang: 'country=JP' });
+    await state('(b.queue=[],b.enemies=[],b.wave=1,1)');
+    await waitFor(`document.querySelectorAll('.blessing').length===3`);
+    await sleep(500);
+    await layout();
+    await shot('390-blessing-ja');
+  });
+  for (const lang of ['vi', 'en', 'ja', 'ko', 'zh-CN', 'zh-TW', 'th', 'id', 'fr', 'de', 'es', 'pt']) {
+    await step(`375x667 ${lang}: trận đấu + 10 thẻ không tràn`, async () => {
+      await enter('2-5', { w: 375, h: 667, lang: `lang=${lang}` });
+      await battleLayout();
+      await shot(`375-battle-${lang}`);
+      await click('.controls .btn.coral');
+      await state('(b.queue=[],b.enemies=[],1)');
+      await waitFor(`document.querySelectorAll('.blessing').length===3`);
+      for (const ids of [['haste', 'bounceRay', 'frostBubble'], ['armorHammer', 'coralArmor', 'pearlRain'], ['gateHeal', 'fastCharge', 'wideInk'], ['waveCrit', 'haste', 'bounceRay']]) {
+        await state(`(b.offers=${JSON.stringify(ids)},1)`);
+        await sleep(450);
+        await layout();
+        assert(await evaluate(`[...document.querySelectorAll('.blessing')].every(e=>e.scrollWidth<=e.clientWidth+1)`), 'thẻ tràn ngang');
+      }
+    });
+  }
+  for (const [w, h] of [[375, 667], [430, 932], [768, 1024], [1024, 768], [1440, 900], [1920, 1080], [1280, 720]]) {
+    await step(`${w}x${h} trận đấu`, async () => {
+      await boss(`${w}x${h}-battle`, { w, h });
+      const f = await evaluate(`(()=>{const f=document.querySelector('.frame').getBoundingClientRect();return [f.width,f.left,innerWidth-f.right]})()`);
+      assert(f[0] <= 960 && Math.abs(f[1] - f[2]) < 2 && (w < 1200 || f[0] <= 480), `khung ${f}`);
+      return `khung ${Math.round(f[0])}, ô ${await evaluate('Math.round(__battle.cellPos(17).size)')}px`;
+    });
+  }
+  // Chơi trọn 1-1 chỉ bằng chuột, mỗi đợt sóng là một bước (≤30s).
+  const playWave = async () => {
+    for (let n = 0; n < 12; n++) {
+      if (!(await state(`b.pearls>=Math.round(10+b.stats.summons*0.7)&&b.cells.some(c=>c.type==='normal'&&!c.unit)`))) break;
+      await evaluate(`document.querySelector('.summon').click()`);
+      await sleep(60);
+    }
+    for (let n = 0; n < 8; n++) {
+      const pair = await state(`(()=>{for(let i=0;i<20;i++)for(let j=0;j<20;j++){const x=b.cells[i].unit,y=b.cells[j].unit;if(i!==j&&x&&y&&x.kind===y.kind&&x.tier===y.tier&&x.tier<5)return [i,j]}return null})()`);
+      if (!pair) break;
+      await dragTo(await spot(pair[0]), await spot(pair[1]));
+    }
+    await click('.controls .btn.coral');
+    await waitFor(`document.querySelector('.speed')`);
+    if (await evaluate(`document.querySelector('.speed .on').textContent==='×1'`)) await click('.speed');
+    await waitFor(`__battle.state.phase!=='battle'`, 27000);
+  };
+  await step('chơi thật 1-1: đợt 1 (từ Title, có hướng dẫn)', async () => {
+    await open('?country=VN&debug=1');
+    await go('.btn.play', '.battle');
+    await playWave();
+  });
+  for (const wave of [2, 3]) {
+    await step(`chơi thật 1-1: chọn thẻ + đợt ${wave}`, async () => {
+      await waitFor(`document.querySelector('.blessing')`);
+      await click('.blessing');
+      await waitFor(`!document.querySelector('.veil')`);
+      await playWave();
+    });
+  }
+  await step('chơi thật 1-1: bảng thắng và lưu tiến độ', async () => {
+    await waitFor(`document.querySelector('.result.won')`);
+    await sleep(500);
+    await shot('390-real-win');
+    const s = await saved();
+    assert(s.unlockedStage === '1-2' && s.stars['1-1'] >= 1 && s.ftueDone, JSON.stringify(s));
+    return `${s.stars['1-1']}★, ngọc ${s.pearls}, sò ${s.shells}`;
+  });
+  await step('ô Đá Ngầm (sẵn cho Chương 3): vẽ được, không đặt quân vào', async () => {
+    await enter('1-2');
+    await state(`(b.cells[6].type='rock',b.cells[8].type='rock',1)`);
+    await squad([[11, 'turtle', 1]]);
+    await sleep(300);
+    await dragTo(await spot(11), await spot(6));
+    assert(await state(`!b.cells[6].unit && !!b.cells[11].unit`), 'đặt được lên đá');
+    await shot('390-rock');
+  });
+  await step('bản lưu v1 nâng lên v2 không mất dữ liệu', async () => {
+    await open('?country=JP', 390, 844, { version: 1, localeMode: 'manual', manualLocale: 'fr', pearls: 777, shells: 33, sound: false, music: false, unlockedStage: '1-1', stars: {}, ftueDone: false });
+    assert((await evaluate('document.documentElement.lang')) === 'fr', 'mất ngôn ngữ');
+    await click('[aria-label="Langue"]');
+    await click('.btn.lang[lang="de"]');
+    const s = await saved();
+    assert(s.version === 2 && s.pearls === 777 && s.shells === 33 && !s.sound && !s.music && s.manualLocale === 'de' && Array.isArray(s.unlockedSkinIds) && s.bestEndlessWave === 0, JSON.stringify(s));
+  });
   await step('localStorage bị chặn vẫn chạy', async () => {
     const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `for (const m of ['getItem','setItem','removeItem']) Storage.prototype[m] = () => { throw new Error('blocked') }` });
     await send('Page.navigate', { url: `${base}?country=VN` });

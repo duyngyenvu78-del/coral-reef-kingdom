@@ -62,11 +62,43 @@ function unlock() {
   }
 }
 
-export function sfx(name: 'tap' | 'bubble') {
+export type Sfx =
+  | 'tap' | 'bubble' | 'summon' | 'merge' | 'hammer' | 'ink' | 'ray' | 'charged' | 'vortex' | 'shield'
+  | 'card' | 'win' | 'lose' | 'deny' | 'coin' | 'zap' | 'gate';
+
+/** [tần số đầu, cuối, trễ, độ dài, âm lượng, dạng sóng] */
+type Note = [number, number, number, number, number, OscillatorType?];
+
+const SOUNDS: Record<Sfx, Note[]> = {
+  tap: [[620, 300, 0, 0.09, 0.16, 'triangle']],
+  bubble: [[260, 620, 0, 0.12, 0.08], [390, 840, 0.055, 0.12, 0.08], [520, 1060, 0.11, 0.12, 0.08], [650, 1280, 0.165, 0.12, 0.08]],
+  summon: [[220, 660, 0, 0.14, 0.14], [440, 990, 0.07, 0.12, 0.08]],
+  merge: [[392, 392, 0, 0.14, 0.14, 'triangle'], [494, 494, 0.06, 0.14, 0.13, 'triangle'], [587, 784, 0.12, 0.28, 0.14]],
+  hammer: [[180, 50, 0, 0.14, 0.2, 'square'], [900, 200, 0, 0.05, 0.07, 'sawtooth']],
+  ink: [[300, 90, 0, 0.16, 0.1]],
+  ray: [[900, 1500, 0, 0.11, 0.045], [1350, 2100, 0.02, 0.09, 0.025]],
+  charged: [[523, 523, 0, 0.18, 0.12], [659, 659, 0.08, 0.18, 0.12], [1047, 1047, 0.16, 0.4, 0.12]],
+  vortex: [[140, 900, 0, 0.7, 0.12, 'sawtooth'], [700, 120, 0.2, 0.55, 0.08]],
+  shield: [[330, 660, 0, 0.5, 0.12, 'triangle'], [495, 990, 0.08, 0.5, 0.08]],
+  card: [[660, 660, 0, 0.12, 0.12, 'triangle'], [880, 1320, 0.07, 0.24, 0.1]],
+  win: [[523, 523, 0, 0.2, 0.14, 'triangle'], [659, 659, 0.14, 0.2, 0.14, 'triangle'], [784, 784, 0.28, 0.2, 0.14, 'triangle'], [1047, 1047, 0.42, 0.6, 0.16, 'triangle']],
+  lose: [[392, 370, 0, 0.3, 0.13, 'triangle'], [311, 294, 0.26, 0.3, 0.13, 'triangle'], [247, 196, 0.52, 0.6, 0.14, 'triangle']],
+  deny: [[200, 160, 0, 0.09, 0.14, 'square'], [170, 130, 0.1, 0.11, 0.14, 'square']],
+  coin: [[988, 988, 0, 0.06, 0.07], [1319, 1319, 0.05, 0.14, 0.07]],
+  zap: [[1200, 90, 0, 0.18, 0.09, 'sawtooth']],
+  gate: [[130, 60, 0, 0.2, 0.18, 'triangle']],
+};
+
+const last = new Map<Sfx, number>();
+
+/** `pitch` nâng cao độ (ghép C2→C5 nghe cao dần); âm lặp nhanh được giãn ra. */
+export function sfx(name: Sfx, pitch = 1) {
   if (!ctx || !getSave().sound) return;
   const t = ctx.currentTime;
-  if (name === 'tap') tone(ctx.destination, 620, 300, t, 0.09, 0.16, 'triangle');
-  else for (let i = 0; i < 4; i++) tone(ctx.destination, 260 + i * 130, 620 + i * 220, t + i * 0.055, 0.12, 0.08);
+  if (t - (last.get(name) ?? -1) < 0.09) return;
+  last.set(name, t);
+  for (const [from, to, delay, length, peak, type] of SOUNDS[name])
+    tone(ctx.destination, from * pitch, to * pitch, t + delay, length, peak, type);
 }
 
 let installed = false;

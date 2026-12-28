@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { levelById, playableStage } from '../game/reefWaves.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { FitText } from '../ui/FitText.tsx';
 import { BackIcon, GearIcon, LockIcon } from '../ui/icons.tsx';
@@ -13,12 +14,13 @@ const order = (stage: string) => {
   return c * 10 + s;
 };
 
-export function MapScreen({ onBack, onPlay }: { onBack: () => void; onPlay: (stage: string) => void }) {
+export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; onPlay: (stage: string) => void; onReplay: () => void }) {
   const { t } = useI18n();
   const save = useSave();
   const [settings, setSettings] = useState(false);
   const current = useRef<HTMLButtonElement>(null);
   const unlocked = order(save.unlockedStage);
+  const latest = playableStage(save.unlockedStage);
 
   useEffect(() => {
     current.current?.scrollIntoView({ block: 'nearest' });
@@ -40,7 +42,8 @@ export function MapScreen({ onBack, onPlay }: { onBack: () => void; onPlay: (sta
 
       <div className="voyage">
         {CHAPTERS.map((chapter) => {
-          const open = order(`${chapter}-1`) <= unlocked;
+          const reached = order(`${chapter}-1`) <= unlocked;
+          const open = reached && !!levelById(`${chapter}-1`);
           return (
             <section key={chapter} className={`chapter card theme-${chapter} ${open ? '' : 'soft-locked'}`}>
               <header>
@@ -58,13 +61,13 @@ export function MapScreen({ onBack, onPlay }: { onBack: () => void; onPlay: (sta
               <ol className="route">
                 {STAGES.map((s) => {
                   const id = `${chapter}-${s}`;
-                  const playable = order(id) <= unlocked;
+                  const playable = order(id) <= unlocked && !!levelById(id);
                   const stars = save.stars[id] ?? 0;
                   return (
                     <li key={id}>
                       <button
-                        ref={id === save.unlockedStage ? current : undefined}
-                        className={`node ${playable ? '' : 'locked'} ${id === save.unlockedStage ? 'current' : ''}`}
+                        ref={id === latest ? current : undefined}
+                        className={`node ${playable ? '' : 'locked'} ${id === latest ? 'current' : ''}`}
                         disabled={!playable}
                         aria-label={`${t('map.stage', { s: id })}${playable ? '' : ` · ${t('chapter.locked')}`}`}
                         onClick={() => onPlay(id)}
@@ -78,7 +81,7 @@ export function MapScreen({ onBack, onPlay }: { onBack: () => void; onPlay: (sta
                   );
                 })}
               </ol>
-              {!open && <p className="hint">{t('map.locked')}</p>}
+              {!open && <p className="hint">{t(reached ? 'soon.badge' : 'map.locked')}</p>}
             </section>
           );
         })}
@@ -96,7 +99,7 @@ export function MapScreen({ onBack, onPlay }: { onBack: () => void; onPlay: (sta
         </section>
       </div>
 
-      {settings && <SettingsModal onClose={() => setSettings(false)} />}
+      {settings && <SettingsModal onClose={() => setSettings(false)} onReplay={onReplay} />}
     </main>
   );
 }

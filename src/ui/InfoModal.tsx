@@ -18,7 +18,7 @@ export function InfoModal({ kind, onClose }: { kind: Info; onClose: () => void }
         <ol className="steps">
           <li>{t('help.merge')}</li>
           <li>{t('help.defend')}</li>
-          <li>{t('help.soon')}</li>
+          <li>{t('help.skill')}</li>
         </ol>
       </Modal>
     );

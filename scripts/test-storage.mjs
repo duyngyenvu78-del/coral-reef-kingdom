@@ -51,10 +51,10 @@ const versions = {
   v3: { version: 3, ...kept, chapterClearCount: { 1: 1, 2: 1 }, bestEndlessWave: 14, activeBattle: active, unlockedSkinIds: ['neon'] },
 };
 for (const [name, old] of Object.entries(versions)) {
-  await test(`${name} → v4 giữ nguyên tiến trình`, async () => {
+  await test(`${name} → v5 giữ nguyên tiến trình`, async () => {
     const { getSave } = await fresh(old);
     const s = getSave();
-    assert.equal(s.version, 4);
+    assert.equal(s.version, 5);
     for (const [key, value] of Object.entries(old)) if (!['version', 'activeBattle', 'unlockedSkinIds'].includes(key)) assert.deepEqual(s[key], value, key);
     if (old.activeBattle) assert.equal(s.activeBattle?.stageId, '3-2');
     if (old.unlockedSkinIds) assert.deepEqual(s.ownedSkinIds, ['neon']);
@@ -70,7 +70,7 @@ await test('JSON hỏng, null, mảng, số: về mặc định', async () => {
   }
 });
 await test('trường sai kiểu hoặc thiếu: chỉ trường đó về mặc định', async () => {
-  const { getSave } = await fresh({ version: 4, pearls: -5, shells: 'many', unlockedStage: '9-9', stars: { '1-1': 99 }, activeBattle: { version: 1, stageId: '9-9' }, equippedBoardSkin: 'goldCity', consumables: null, adDailyCounts: 3 });
+  const { getSave } = await fresh({ version: 4, pearls: -5, shells: 'many', unlockedStage: '12-9', stars: { '1-1': 99 }, activeBattle: { version: 1, stageId: '12-9' }, equippedBoardSkin: 'goldCity', consumables: null, adDailyCounts: 3 });
   const s = getSave();
   assert.deepEqual([s.pearls, s.shells, s.unlockedStage, s.stars['1-1'], s.activeBattle, s.equippedBoardSkin], [120, 5, '1-1', 3, null, 'sunrise']);
 });
@@ -93,6 +93,48 @@ await test('Đặt lại dữ liệu: về tân thủ, FTUE 1-1 mở lại, xoá
   resetSave();
   assert.deepEqual(getSave(), defaultSave());
   assert.deepEqual([getSave().ftueDone, hasProgress(getSave()), store.has('crk.save'), heard], [false, false, false, 1]);
+});
+
+// Cập nhật 10 chương: ba kiểu bản lưu v4 của người chơi 25 màn.
+const { settle, endlessUnlocked } = await import('../src/game/rewards.ts');
+const { LEVELS } = await import('../src/game/reefWaves.ts');
+const all5 = Object.fromEntries(LEVELS.slice(0, 25).map((l) => [l.id, 2]));
+const v4 = { version: 4, pearls: 4321, shells: 87, ftueDone: true, unitUpgrades: { turtle: 4, lobster: 6 }, consumables: { hammer: 2, star: 1, charge: 0, shield: 3 }, chapterClearCount: { 1: 1, 2: 1 }, bestEndlessWave: 0 };
+const without = (...ids) => Object.fromEntries(Object.entries(all5).filter(([id]) => !ids.includes(id)));
+const keeps = (s, old) => {
+  for (const k of ['pearls', 'shells', 'stars', 'unitUpgrades', 'consumables', 'bestEndlessWave']) assert.deepEqual(s[k], old[k], k);
+};
+await test('10 chương · đang chơi dở trong màn 1–24 (kể cả trận đang lưu)', async () => {
+  const old = { ...v4, unlockedStage: '3-2', stars: without(...LEVELS.slice(11, 25).map((l) => l.id)), activeBattle: active };
+  const s = (await fresh(old)).getSave();
+  keeps(s, old);
+  assert.deepEqual([s.unlockedStage, s.activeBattle.stageId, endlessUnlocked(s)], ['3-2', '3-2', false]);
+});
+await test('10 chương · dừng ở 5-5 chưa thắng: vẫn 5-5, Vực Thẳm chưa mở', async () => {
+  const old = { ...v4, unlockedStage: '5-5', stars: without('5-5') };
+  const s = (await fresh(old)).getSave();
+  keeps(s, old);
+  assert.deepEqual([s.unlockedStage, endlessUnlocked(s)], ['5-5', false]);
+  const after = { ...s, ...settle(s, '5-5', true, 2).patch };
+  assert.deepEqual([after.unlockedStage, after.abyssUnlocked], ['6-1', false]);
+});
+await test('10 chương · đã thắng 5-5: mở thẳng 6-1 và giữ Vực Thẳm, mở lại app vẫn còn', async () => {
+  const old = { ...v4, unlockedStage: '5-5', stars: all5, bestEndlessWave: 17 };
+  const { getSave, updateSave } = await fresh(old);
+  keeps(getSave(), old);
+  assert.deepEqual([getSave().unlockedStage, endlessUnlocked(getSave())], ['6-1', true]);
+  updateSave({});
+  const again = await import(`../src/storage.ts?${++loads}`);
+  assert.deepEqual([again.getSave().unlockedStage, again.getSave().abyssUnlocked, again.getSave().version], ['6-1', true, 5]);
+});
+await test('10 chương · người chơi mới: thắng 5-5 chưa mở Vực Thẳm, thắng 10-5 mới mở', async () => {
+  const { getSave } = await fresh();
+  let s = { ...getSave(), stars: without('5-5'), unlockedStage: '5-5' };
+  s = { ...s, ...settle(s, '5-5', true, 3).patch };
+  assert.equal((await fresh(s)).getSave().abyssUnlocked, false);
+  s = { ...s, unlockedStage: '10-5', ...settle({ ...s, unlockedStage: '10-5' }, '10-5', true, 1).patch };
+  const loaded = (await fresh(s)).getSave();
+  assert.deepEqual([loaded.abyssUnlocked, loaded.unlockedStage], [true, '10-5']);
 });
 
 console.log(failed ? `\n${failed} FAIL` : '\nTất cả PASS');

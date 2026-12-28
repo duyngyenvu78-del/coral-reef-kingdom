@@ -1,13 +1,13 @@
-// Mô phỏng 25 màn và Vực Thẳm bằng đúng engine của game.
+// Mô phỏng toàn bộ các màn và Vực Thẳm bằng đúng engine của game.
 // Dùng: node scripts/battle-sim.mjs [số_lượt]
 import { applyItem, createBattle, startWave, starsFor, step, summon, whaleRescue } from '../src/game/reefEngine.ts';
 import { MAX_LEVEL, upgradeCost, ITEM_PRICES, SKINS } from '../src/game/shopCatalog.ts';
 import { settle } from '../src/game/rewards.ts';
-import { ENDLESS, LEVELS } from '../src/game/reefWaves.ts';
+import { ENDLESS, FINAL_STAGE, LEVELS, nextStage } from '../src/game/reefWaves.ts';
 import { play } from './bots.mjs';
 
 const RUNS = Number(process.argv[2] ?? 30);
-const LIMIT = 60000;
+const LIMIT = 180000;
 const started = Date.now();
 const seed = (run) => run * 7919 + 13;
 const pct = (n) => `${Math.round(n * 100)}%`.padStart(4);
@@ -48,6 +48,22 @@ for (const id of BOSSES) {
   level.units = full;
 }
 
+/** Chương 6–10: người chơi tới đây đã nâng cấp dần (cấp quân kỳ vọng theo chương). */
+const DEEP_LV = { 6: 2, 7: 3, 8: 3, 9: 4, 10: 4 };
+const deep = rows.filter((r) => Number(r.id.split('-')[0]) > 5).map((r) => {
+  const level = LEVELS.find((l) => l.id === r.id);
+  const lv = DEEP_LV[r.id.split('-')[0]];
+  const build = { levels: { turtle: lv, lobster: lv, octopus: lv, seahorse: lv }, pearlSack: false, quickStaff: false };
+  let good = 0, casual = 0, stuck = 0;
+  for (let run = 0; run < RUNS; run++)
+    for (const style of ['good', 'casual']) {
+      const b = play(level, seed(run), style, 20, build);
+      if (b.phase === 'won') style === 'good' ? good++ : casual++;
+      else if (b.phase !== 'lost') stuck++;
+    }
+  return { id: r.id, lv, good: good / RUNS, casual: casual / RUNS, stuck };
+});
+
 console.log(`${RUNS} lượt/màn · giỏi = xếp đội hình + chiêu + lau mực · thường = chỉ ghép/triệu hồi\n`);
 console.log('màn   giỏi  thường  không ghép  cổng(giỏi)  sao  ngọc kiếm/tiêu  smart  cấp  thiếu Tôm  thiếu Mực');
 for (const r of rows) {
@@ -75,6 +91,9 @@ for (const style of ['good', 'casual']) {
 }
 
 const by = (id) => rows.find((r) => r.id === id);
+
+console.log('\nChương 6–10 với cấp quân kỳ vọng (thắng bot giỏi / thường)');
+for (const r of deep) console.log(`  ${r.id.padEnd(4)} Lv.${r.lv}  ${pct(r.good)} / ${pct(r.casual)}`);
 
 // ── Nâng cấp vĩnh viễn và đặc quyền ProMax ──
 const boost = (lv, perks = false) => ({ levels: { turtle: lv, lobster: lv, octopus: lv, seahorse: lv }, pearlSack: perks, quickStaff: perks });
@@ -126,7 +145,7 @@ const itemsOk = used.every(Boolean) && rescued && Number.isFinite(smoke.gateHp) 
 let wallet = { pearls: 120, shells: 5, stars: {}, chapterClearCount: {}, unlockedStage: '1-1', ftueDone: false };
 console.log('\nVí cộng dồn (khởi đầu 120 ngọc, 5 vỏ sò; chưa tính video, nhiệm vụ)');
 const after = {};
-for (const r of rows.slice(0, 15)) {
+for (const r of rows) {
   const stars = r.good.wins ? Math.round(r.good.stars / r.good.wins) : 1;
   wallet = { ...wallet, ...settle(wallet, r.id, true, stars).patch };
   after[r.id] = { pearls: wallet.pearls, shells: wallet.shells };
@@ -137,14 +156,22 @@ for (let lv = 1; lv < MAX_LEVEL; lv++) (total.pearls += upgradeCost(lv).pearls),
 console.log(`  nâng 1 quân lên Lv.10: ${total.pearls} ngọc + ${total.shells} vỏ sò`);
 const firstSkin = Math.min(...SKINS.filter((s) => s.price).map((s) => s.price.amount));
 const chapter = (n, style) => rows.filter((r) => r.id.startsWith(`${n}-`)).reduce((sum, r) => sum + r[style].rate, 0) / 5;
+const deepAverages = [6, 7, 8, 9, 10].map((n) => deep.filter((r) => r.id.startsWith(`${n}-`)).reduce((sum, r) => sum + r.casual, 0) / 5);
 const averages = [1, 2, 3, 4, 5].map((n) => chapter(n, 'casual'));
 console.log(`\nTỷ lệ thắng trung bình theo chương (bot thường): ${averages.map((a, i) => `Ch${i + 1} ${pct(a).trim()}`).join(' → ')}`);
 
-const stuck = rows.reduce((n, r) => n + r.good.stuck + r.casual.stuck + r.nomerge.stuck, 0) + endless.good.stuck + endless.casual.stuck;
+console.log(`Chương 6–10 (bot thường, cấp kỳ vọng): ${deepAverages.map((a, i) => `Ch${i + 6} ${pct(a).trim()}`).join(' → ')}`);
+console.log(`Ví sau ${FINAL_STAGE}: ${wallet.pearls} ngọc, ${wallet.shells} vỏ sò`);
+
+const stuck = deep.reduce((n, r) => n + r.stuck, 0) + rows.reduce((n, r) => n + r.good.stuck + r.casual.stuck + r.nomerge.stuck, 0) + endless.good.stuck + endless.casual.stuck;
 const checks = [
   ['1-1 → 1-3 thắng ≥90% (cả bot thường)', ['1-1', '1-2', '1-3'].every((id) => by(id).good.rate >= 0.9 && by(id).casual.rate >= 0.9)],
   ['độ khó tăng dần theo chương (bot thường)', averages.every((a, i) => i === 0 || a <= averages[i - 1] + 0.02)],
-  ['cả 25 màn đều thắng được (bot giỏi ≥50%)', rows.every((r) => r.good.rate >= 0.5)],
+  ['cả 50 màn đều thắng được kể cả chưa nâng cấp (bot giỏi ≥50%)', rows.length === 50 && rows.every((r) => r.good.rate >= 0.5)],
+  ['Ch6–10 cấp kỳ vọng: bot giỏi ≥70%, không màn thường nào quá dễ (bot thường ≤85%)', deep.every((r) => r.good >= 0.7 && r.casual <= 0.85)],
+  ['Ch6–10 khó dần theo chương (chênh ngược ≤5%)', deepAverages.every((a, i) => i === 0 || a <= deepAverages[i - 1] + 0.05)],
+  ['Boss 6-5 → 10-5: không ghép gần như thua (≤10%), khó hơn trung bình chương', [6, 7, 8, 9, 10].every((n) => by(`${n}-5`).nomerge.rate <= 0.1 && deep.find((r) => r.id === `${n}-5`).casual <= deepAverages[n - 6])],
+  ['10-5 → Vực Thẳm Vô Tận; 5-5 đi tiếp 6-1', nextStage(FINAL_STAGE) === '' && nextStage('5-5') === '6-1' && settle({ ...wallet, abyssUnlocked: false }, FINAL_STAGE, true, 1).patch.abyssUnlocked && !settle({ ...wallet, abyssUnlocked: false }, '5-5', true, 1).patch.abyssUnlocked],
   ['Boss 2-5/3-5/4-5/5-5: không ghép thì gần như thua (≤10%)', BOSSES.every((id) => by(id).nomerge.rate <= 0.1)],
   ['Boss: chơi thường không dễ (≤70%), chơi giỏi vẫn thắng được', BOSSES.every((id) => by(id).casual.rate <= 0.7 && by(id).good.rate >= 0.5)],
   ['Boss: thiếu Tôm Hùm hoặc Mực thì khó hơn rõ (ít nhất một bên giảm ≥20%)', BOSSES.every((id) => by(id).good.rate - Math.min(by(id).lobster, by(id).octopus) >= 0.19)],

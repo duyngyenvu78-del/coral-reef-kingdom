@@ -1,5 +1,6 @@
-/** 25 màn (5 chương) và Vực Thẳm Vô Tận. Cân bằng bằng scripts/battle-sim.mjs. */
+/** Các màn theo chương (Chương 6–10 ở reefWavesDeep.ts) và Vực Thẳm Vô Tận. Cân bằng bằng scripts/battle-sim.mjs. */
 import { seeded } from './random.ts';
+import { DEEP_LEVELS } from './reefWavesDeep.ts';
 import type { EnemyKind, Level, Spawn, UnitKind } from './reefTypes.ts';
 
 const s = (kind: EnemyKind, count: number, every: number, after = 0): Spawn => ({ kind, count, every, after });
@@ -73,6 +74,7 @@ export const LEVELS: Level[] = [
   deep('5-3', 11.1, [[s('crab', 14, 0.9), s('hermit', 2, 5, 4)], [s('hammerShark', 5, 2.6), s('jelly', 3, 4, 3)], [s('swordfish', 11, 1.3), s('stoneCrab', 5, 2.4, 3)], [s('hermit', 6, 2.4), s('hammerShark', 4, 3, 4)], [s('crab', 18, 0.7), s('swordfish', 8, 1.6, 3), s('jelly', 5, 2.8, 4), s('hammerShark', 4, 3, 6)]], { flank: true, rocks: [5, 9], shells: [15, 19], pearls: 110 }),
   deep('5-4', 8.9, [[s('crab', 14, 0.9), s('swordfish', 5, 2.4, 3)], [s('hermit', 6, 2.3), s('jelly', 4, 3, 3)], [s('hammerShark', 7, 2.1), s('crab', 12, 1, 3)], [s('stoneCrab', 9, 1.6), s('swordfish', 8, 1.6, 4)], [s('hermit', 7, 2.1), s('hammerShark', 6, 2.3, 3), s('jelly', 5, 2.8, 5), s('crab', 16, 0.8, 4)]], { flank: true, rocks: [6, 8], shells: [15, 19], pearls: 110 }),
   deep('5-5', 13, [[s('crab', 14, 0.9), s('hermit', 2, 5, 5)], [s('swordfish', 8, 1.7), s('hammerShark', 3, 4, 4)], [s('hermit', 5, 2.6), s('jelly', 4, 3, 3)], [s('crab', 16, 0.8), s('hammerShark', 4, 3, 4), s('swordfish', 6, 2.2, 5)], [s('ancient', 1, 1), s('crab', 8, 3, 8), s('jelly', 2, 8, 14)]], { rocks: [6, 8], shells: [15, 19], pearls: 120, gateHp: 460 }),
+  ...DEEP_LEVELS,
 ];
 
 export const ENDLESS: Level = {
@@ -100,9 +102,19 @@ export function waveSpawns(level: Level, wave: number, seed: number): Spawn[] {
 
 export const chapterOf = (id: string) => (id === 'endless' ? 5 : Number(id.split('-')[0]));
 export const levelById = (id: string) => (id === 'endless' ? ENDLESS : LEVELS.find((l) => l.id === id));
-export const nextStage = (id: string) => {
+
+/** Số chương và số màn mỗi chương suy ra từ dữ liệu. */
+export const CHAPTERS = [...new Set(LEVELS.map((l) => chapterOf(l.id)))];
+export const stagesOf = (chapter: number) => LEVELS.filter((l) => chapterOf(l.id) === chapter).map((l) => l.id);
+/** Màn cuối chương là màn Boss. */
+export const isFinale = (id: string) => stagesOf(chapterOf(id))[stagesOf(chapterOf(id)).length - 1] === id;
+export const FINAL_STAGE = LEVELS[LEVELS.length - 1].id;
+/** Thứ tự để so sánh tiến độ. */
+export const stageOrder = (id: string) => {
   const [chapter, stage] = id.split('-').map(Number);
-  return stage < 5 ? `${chapter}-${stage + 1}` : `${chapter + 1}-1`;
+  return chapter * 100 + stage;
 };
+/** Màn kế tiếp; hết màn cuối thì ''. */
+export const nextStage = (id: string) => LEVELS[LEVELS.findIndex((l) => l.id === id) + 1]?.id ?? '';
 /** Màn mới nhất đang chơi được. */
-export const playableStage = (unlocked: string) => (LEVELS.some((l) => l.id === unlocked) ? unlocked : LEVELS[LEVELS.length - 1].id);
+export const playableStage = (unlocked: string) => (LEVELS.some((l) => l.id === unlocked) ? unlocked : FINAL_STAGE);

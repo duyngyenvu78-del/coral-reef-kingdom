@@ -12,7 +12,7 @@ const ELIGIBLE: Partial<Record<MissionId, (s: Save) => boolean>> = {
   synergy: (s) => !!s.stars['1-2'],
   armor: (s) => !!s.stars['1-3'],
   wipe: (s) => !!s.stars['4-4'],
-  abyss: (s) => !!s.stars['5-5'],
+  abyss: (s) => s.abyssUnlocked,
 };
 
 export const MISSION_REWARD = { pearls: 40, shells: 1 };

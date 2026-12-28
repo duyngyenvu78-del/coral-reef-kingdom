@@ -3,7 +3,7 @@ import { mulberry } from './random.ts';
 import { BLESSING, offerBlessings, synergiesOf } from './reefBlessings.ts';
 import {
   CELLS, COLS, GATE_Y, MAX_TIER, ROWS, SPAWN_Y,
-  type Battle, type BlessingId, type Boost, type Enemy, type EnemyKind, type Level, type SkillId, type Tier, type Unit, type UnitKind,
+  type Battle, type BlessingId, type Boost, type Enemy, type EnemyKind, type Level, type SkillId, type Tier, type Unit, type UnitKind, type Zone, type ZoneKind,
 } from './reefTypes.ts';
 import { ARMOR_FACTOR, BOSS_ARMOR, BOSS_SHELL, BOSS_SHIELD_REGEN, ENEMY_SPECS, LOBSTER_BREAK, PLATE_FACTOR, TIER_POWER, UNIT_SPECS } from './reefUnits.ts';
 import { endlessScale, waveSpawns } from './reefWaves.ts';
@@ -101,7 +101,21 @@ const tideBonus = (b: Battle, kind: UnitKind) => {
 
 export const summonCost = (b: Battle) => Math.round(BASE_COST + b.stats.summons * COST_STEP);
 export const sellValue = (tier: Tier) => Math.round(BASE_COST * 2 ** (tier - 1) * 0.6);
-export const freeCells = (b: Battle) => b.cells.flatMap((c, i) => (c.type === 'normal' && !c.unit ? [i] : []));
+export const freeCells = (b: Battle) => b.cells.flatMap((c, i) => (c.type === 'normal' && !c.unit && !chained(b, i) ? [i] : []));
+
+/** Ô đang chịu tác dụng của một vùng. spark/whirl đổi theo từng nhịp, còn lại theo đợt sóng. */
+export function zoneCells(b: Battle, z: Zone): number[] {
+  const moving = z.kind === 'spark' || z.kind === 'whirl';
+  const beat = moving && b.phase === 'battle' ? Math.floor(b.waveTime / z.period!) : 0;
+  return z.sets[(b.wave + beat) % z.sets.length];
+}
+export const inZone = (b: Battle, i: number, kind: ZoneKind) => !!b.level.zones?.some((z) => z.kind === kind && zoneCells(b, z).includes(i));
+/** Ô bị neo: không triệu hồi, kéo đi hay bán được. */
+export const chained = (b: Battle, i: number) => inZone(b, i, 'chain');
+export const POWER_BONUS = 1.35;
+export const CHAIN_BONUS = 1.25;
+/** Tốc đánh trên băng; Rùa lạnh chậm hơn. */
+const iceSpeed = (kind: UnitKind) => (kind === 'turtle' ? 0.85 : 0.6);
 
 export function canMerge(b: Battle, from: number, to: number) {
   const a = b.cells[from]?.unit;
@@ -173,7 +187,7 @@ export function drop(b: Battle, from: number, to: number): 'merged' | 'swapped' 
   if (b.phase !== 'prep' && b.phase !== 'battle') return 'none';
   const a = b.cells[from];
   const c = b.cells[to];
-  if (!a?.unit || !c || from === to || c.type !== 'normal' || a.ink > 0 || c.ink > 0) return 'none';
+  if (!a?.unit || !c || from === to || c.type !== 'normal' || a.ink > 0 || c.ink > 0 || chained(b, from) || chained(b, to)) return 'none';
   if (canMerge(b, from, to)) {
     const tier = (c.unit!.tier + 1) as Tier;
     c.unit = makeUnit(b, c.unit!.kind, tier);
@@ -200,7 +214,7 @@ export function wipe(b: Battle, i: number): boolean {
 export function sell(b: Battle, i: number): boolean {
   if (b.phase !== 'prep' && b.phase !== 'battle') return false;
   const cell = b.cells[i];
-  if (cell?.ink > 0) return false;
+  if (cell?.ink > 0 || chained(b, i)) return false;
   let pearls: number;
   if (cell?.unit) {
     pearls = sellValue(cell.unit.tier);
@@ -233,6 +247,7 @@ export function startWave(b: Battle) {
 export const flanking = (b: Battle) => !!b.level.flank || (!!b.level.endless && b.wave >= 5 && b.wave % 2 === 1);
 
 function spawnColumn(b: Battle) {
+  if (b.level.lanes) return b.level.lanes[Math.floor(b.rng() * b.level.lanes.length)];
   if (!flanking(b)) return Math.floor(b.rng() * COLS);
   // Luân phiên trái/phải để hai hành lang cùng có quái.
   return (b.nextId % 2 ? 0 : COLS - 2) + Math.floor(b.rng() * 2);
@@ -269,6 +284,8 @@ function applySlow(e: Enemy, power: number, time: number) {
 export const isArmored = (e: Enemy) => ENEMY_SPECS[e.kind].armored && !e.cracked && !(e.kind === 'ancient' && e.phase === 2);
 
 /** Vực Thẳm càng sâu, quái càng khó bị đẩy lùi, đóng băng và hút (tránh giam cầm vô hạn). */
+/** Boss và Mini-Boss không bị đẩy; ở Chương 6–10 quái sống quá 30 giây cũng trơ, để trận không đứng mãi. */
+const pushable = (b: Battle, e: Enemy) => !ENEMY_SPECS[e.kind].boss && !ENEMY_SPECS[e.kind].heavy && !(b.level.zones && e.age > 30);
 const control = (b: Battle) => (b.level.endless ? 1 / (1 + 0.18 * b.wave) : 1);
 /** Chiêu toàn sân mạnh theo máu quái, nhưng có trần để không quét sạch Vực Thẳm. */
 const skillScale = (b: Battle) => (b.level.endless ? Math.min(b.hpScale, 14) : b.hpScale);
@@ -322,12 +339,15 @@ function hurt(b: Battle, e: Enemy, amount: number, source: UnitKind | 'skill') {
 
 /** Boss 5-5 (và Boss biến dị) sang pha 2 khi dưới nửa máu. */
 function checkPhase(b: Battle, e: Enemy) {
-  if (ENEMY_SPECS[e.kind].boss && (e.kind === 'ancient' || e.mutant) && e.phase === 1 && e.hp > 0 && e.hp < e.maxHp * 0.5) {
+  const spec = ENEMY_SPECS[e.kind];
+  if (spec.boss && (e.kind === 'ancient' || spec.phases || e.mutant) && e.phase === 1 && e.hp > 0 && e.hp < e.maxHp * 0.5) {
     e.phase = 2;
     e.guard = 1.5;
     e.freeze = 1.5;
     e.special = 3;
     if (e.kind === 'ancient') e.shield = 0;
+    if (e.kind === 'primordial') e.shield = e.maxShield;
+    if (e.kind === 'furnace') for (const side of [-1.5, 1.5]) spawn(b, 'magmaCrab', clampX(e.x + side), Math.max(SPAWN_Y, e.y - 0.6));
     b.events.push({ type: 'phase', x: e.x, y: e.y });
   }
 }
@@ -336,7 +356,8 @@ function attack(b: Battle, i: number, u: Unit): boolean {
   const spec = UNIT_SPECS[u.kind];
   const power = TIER_POWER[u.tier];
   const { x, y } = cellCenter(i);
-  const damage = spec.damage * power * upgradeFactor(b.boost.levels[u.kind]);
+  const boost = (inZone(b, i, 'power') ? POWER_BONUS : 1) * (chained(b, i) ? CHAIN_BONUS : 1);
+  const damage = spec.damage * power * upgradeFactor(b.boost.levels[u.kind]) * boost;
   const tide = tideBonus(b, u.kind);
   const synergies = synergiesOf(b.blessings);
 
@@ -420,7 +441,7 @@ function attack(b: Battle, i: number, u: Unit): boolean {
     for (const e of b.enemies) if (e !== t && e.hp > 0 && dist(e.x, e.y, t.x, t.y) <= 0.4 * grow) hurt(b, e, damage * 0.7, u.kind);
   }
   hurt(b, target, damage, u.kind);
-  if (!ENEMY_SPECS[target.kind].boss) target.y = Math.max(SPAWN_Y, target.y - 0.22 * control(b) * (1 + tide) * (isArmored(target) ? 0.5 : 1));
+  if (pushable(b, target)) target.y = Math.max(SPAWN_Y, target.y - 0.22 * control(b) * (1 + tide) * (isArmored(target) ? 0.5 : 1));
   if (has(b, 'frostBubble')) applySlow(target, 0.3, 1.5);
   b.events.push({ type: 'bump', x: target.x, y: target.y });
   return true;
@@ -482,7 +503,38 @@ function bossSkills(b: Battle, e: Enemy, dt: number) {
   e.special -= dt * (e.kind === 'octoLord' && e.slow > 0 ? 0.5 : 1);
   if (e.kind === 'emperor' && !e.slow) e.shield = Math.min(e.maxShield, e.shield + e.maxShield * BOSS_SHIELD_REGEN * dt);
   if (e.special > 0) return;
-  if (e.kind === 'emperor') {
+  const two = e.phase === 2;
+  if (e.kind === 'furnace') {
+    e.special = two ? 6 : 8;
+    for (const side of [-1, 1]) spawn(b, 'shard', clampX(e.x + side), Math.min(2.5, e.y + 0.7));
+    // Nạp lại giáp nhiệt.
+    e.shield = Math.min(e.maxShield, e.shield + e.maxShield * 0.3);
+  } else if (e.kind === 'glacier') {
+    e.special = 7;
+    const first = Math.floor(b.rng() * COLS);
+    const columns = two ? [first, (first + 2) % COLS] : [first];
+    const cells = b.cells.flatMap((c, i) => (c.unit && !c.unit.down && columns.includes(i % COLS) ? [i] : []));
+    for (const i of cells) b.cells[i].unit!.stun = 2;
+    if (cells.length) b.events.push({ type: 'hazard', kind: 'ice', cells });
+    spawn(b, 'crablet', clampX(e.x + (two ? 1.5 : -1.5)), e.y);
+  } else if (e.kind === 'wreckKing') {
+    e.special = two ? 7 : 9;
+    sprayInk(b, e);
+    if (two) spawn(b, 'hermit', clampX(e.x + (b.rng() < 0.5 ? -1.6 : 1.6)), Math.max(SPAWN_Y, e.y - 0.5));
+  } else if (e.kind === 'jellyEmperor') {
+    e.special = two ? 6 : 8;
+    if (stunAround(b, e.x, e.y, 2.4, 1.4)) b.events.push({ type: 'stunWave', x: e.x, y: e.y });
+    if (two) e.x = e.x >= 2.5 ? 1.5 : 3.5;
+    spawn(b, two ? 'crablet' : 'jelly', clampX(e.x + (e.x > 2.5 ? -2 : 2)), Math.max(SPAWN_Y, e.y - 0.8));
+  } else if (e.kind === 'primordial') {
+    e.special = two ? 5 : 7.5;
+    // Đổi chiêu theo vòng: phun bóng tối → sóng choáng → gọi cận vệ.
+    const move = b.nextId % 3;
+    if (move === 0) sprayInk(b, e);
+    else if (move === 1 && stunAround(b, e.x, e.y, 2.6, 1.4)) b.events.push({ type: 'stunWave', x: e.x, y: e.y });
+    for (const column of two ? [0.5, 4.5] : [b.rng() < 0.5 ? 0.5 : 4.5]) spawn(b, 'swordfish', column, SPAWN_Y);
+    b.nextId++;
+  } else if (e.kind === 'emperor') {
     e.special = 9;
     for (const side of [-1.4, 1.4]) spawn(b, 'crablet', clampX(e.x + side), e.y);
   } else if (e.kind === 'volcano') {
@@ -514,13 +566,20 @@ function moveEnemy(b: Battle, e: Enemy, dt: number) {
     e.freeze -= dt;
     return;
   }
-  if (e.kind === 'jelly') {
+  if (e.kind === 'jelly' || e.kind === 'iceUrchin') {
     e.special -= dt;
     if (e.special <= 0 && e.y > -1) {
       e.special = 4.5;
       if (stunAround(b, e.x, e.y, 1.5, 1.5)) b.events.push({ type: 'zap', x: e.x, y: e.y, radius: 1.5 });
     }
-  }
+  } else if (e.kind === 'stormRay') {
+    e.special -= dt;
+    if (e.special <= 0 && e.y < 0) {
+      e.special = 2.5;
+      e.x = Math.floor(b.rng() * COLS) + 0.5;
+      b.events.push({ type: 'zap', x: e.x, y: e.y, radius: 0.6 });
+    }
+  } else if (e.kind === 'abyssGuard') e.shield = Math.min(e.maxShield, e.shield + e.maxShield * 0.03 * dt);
   if (spec.boss) bossSkills(b, e, dt);
   const slowed = e.slow > 0;
   const factor = slowed ? 1 - e.slowPower : 1;
@@ -549,7 +608,7 @@ function moveEnemy(b: Battle, e: Enemy, dt: number) {
         const base = (unit.kind === 'turtle' ? 3 * reflect : 0) + (has(b, 'counterSpike') ? 8 : 0);
         hurt(b, e, base * TIER_POWER[unit.tier], 'turtle');
       }
-      if (unit.kind === 'turtle' && !spec.boss) e.y -= 0.08 * control(b);
+      if (unit.kind === 'turtle' && pushable(b, e)) e.y -= 0.08 * control(b);
       if (unit.hp <= 0) {
         unit.down = true;
         b.events.push({ type: 'unitDown', cell: at });
@@ -562,7 +621,8 @@ function moveEnemy(b: Battle, e: Enemy, dt: number) {
   const enraged = spec.boss && e.phase === 2 ? (e.kind === 'ancient' ? 1.8 : 1.4) : 1;
   // Ở Vực Thẳm quái nhanh dần.
   const rush = b.level.endless ? Math.min(2.2, 1 + 0.035 * b.wave) : 1;
-  e.y = Math.min(GATE_Y, e.y + spec.speed * rush * factor * (charging ? spec.dash! : 1) * enraged * dt);
+  const hurry = spec.boss ? 1 : (b.level.rush ?? 1);
+  e.y = Math.min(GATE_Y, e.y + spec.speed * rush * hurry * factor * (charging ? spec.dash! : 1) * enraged * dt);
 }
 
 /** Túi Sò Ngọc: +20% Ngọc Trai từ Vỏ Sò Ngọc. */
@@ -636,7 +696,7 @@ export function castSkill(b: Battle, skill: SkillId, x: number, y: number): bool
   for (const e of b.enemies) {
     if (dist(e.x, e.y, x, y) > (big ? 3 : 1.9)) continue;
     hurt(b, e, (25 + 10 * Math.min(b.wave, 12)) * skillScale(b) * (big ? 2 : 1), 'skill');
-    if (ENEMY_SPECS[e.kind].boss) {
+    if (!pushable(b, e)) {
       e.y -= 0.4;
       continue;
     }
@@ -741,6 +801,7 @@ export function rerollBlessings(b: Battle) {
 }
 
 function reap(b: Battle) {
+  const burst: Enemy[] = [];
   b.enemies = b.enemies.filter((e) => {
     if (e.hp > 0) return true;
     if (e.leaked) return false;
@@ -749,8 +810,46 @@ function reap(b: Battle) {
     b.stats.earned += pearls;
     gainCharge(b, ENEMY_SPECS[e.kind].boss ? 40 : 4);
     b.events.push({ type: 'death', x: e.x, y: e.y, kind: e.kind, pearls });
+    if (e.kind === 'magmaCrab') burst.push(e);
     return false;
   });
+  for (const e of burst) for (const side of [-0.6, 0.6]) spawn(b, 'shard', clampX(e.x + side), Math.min(2.5, e.y));
+}
+
+/** Nhịp của cột khí nóng, xung điện và dòng xoáy. */
+function hazards(b: Battle, dt: number) {
+  for (const z of b.level.zones ?? []) {
+    if (!z.period) continue;
+    const beat = Math.floor(b.waveTime / z.period);
+    if (beat < 1 || beat === Math.floor((b.waveTime - dt) / z.period)) continue;
+    const moving = z.kind === 'spark' || z.kind === 'whirl';
+    // Bộ ô vừa được báo trước: bộ của nhịp trước đó.
+    const cells = z.sets[(b.wave + (moving ? beat - 1 : 0)) % z.sets.length];
+    if (z.kind === 'whirl') {
+      for (const at of cells) {
+        const ring = [at, at + 1, at + COLS + 1, at + COLS];
+        if (ring.some((i) => b.cells[i].type !== 'normal' || chained(b, i))) continue;
+        const units = ring.map((i) => b.cells[i].unit);
+        ring.forEach((i, k) => (b.cells[i].unit = units[(k + 3) % 4]));
+      }
+      b.events.push({ type: 'hazard', kind: z.kind, cells: cells.flatMap((at) => [at, at + 1, at + COLS, at + COLS + 1]) });
+      continue;
+    }
+    for (const i of cells) {
+      const unit = b.cells[i].unit;
+      // Mai rùa chịu được hơi nóng.
+      if (unit && !unit.down && !(z.kind === 'vent' && unit.kind === 'turtle')) unit.stun = z.kind === 'spark' ? 2.2 : 1.6;
+    }
+    if (z.kind === 'vent') {
+      // Quái bơi qua cột khí được khoác giáp nhiệt.
+      for (const e of b.enemies) {
+        if (e.hp <= 0 || ENEMY_SPECS[e.kind].boss || !cells.some((i) => i % COLS === Math.floor(e.x))) continue;
+        e.maxShield = Math.max(e.maxShield, Math.round(e.maxHp * 0.3));
+        e.shield = Math.max(e.shield, Math.round(e.maxHp * 0.3));
+      }
+    }
+    b.events.push({ type: 'hazard', kind: z.kind, cells });
+  }
 }
 
 export function step(b: Battle, dt: number) {
@@ -760,6 +859,7 @@ export function step(b: Battle, dt: number) {
   b.tide = tideAt(b);
   while (b.queue.length && b.queue[0].at <= b.waveTime) spawn(b, b.queue.shift()!.kind);
   for (const e of [...b.enemies]) if (e.hp > 0) moveEnemy(b, e, dt);
+  if (b.level.zones) hazards(b, dt);
 
   const synergies = synergiesOf(b.blessings);
   for (const c of b.cells) c.ink = Math.max(0, c.ink - dt);
@@ -786,7 +886,7 @@ export function step(b: Battle, dt: number) {
       u.stun -= dt;
       return;
     }
-    const speed = (1 + 0.25 * count(b, 'haste')) * (1 + (u.kind === 'octopus' || u.kind === 'seahorse' ? tideBonus(b, u.kind) : 0));
+    const speed = (inZone(b, i, 'ice') ? iceSpeed(u.kind) : 1) * (1 + 0.25 * count(b, 'haste')) * (1 + (u.kind === 'octopus' || u.kind === 'seahorse' ? tideBonus(b, u.kind) : 0));
     u.cooldown -= dt * speed;
     if (u.cooldown > 0) return;
     if (attack(b, i, u)) {
@@ -804,7 +904,7 @@ export function step(b: Battle, dt: number) {
         // Làm chậm trước để mai Boss nứt ngay từ phát mực đầu.
         applySlow(e, (has(b, 'frostBubble') ? 0.55 : 0.4) + (storm ? 0.15 : 0), 2.5);
         hurt(b, e, p.damage, 'octopus');
-        if (storm && !ENEMY_SPECS[e.kind].boss) {
+        if (storm && pushable(b, e)) {
           e.x += (p.x1 - e.x) * 0.45 * control(b);
           e.y += (p.y1 - e.y) * 0.45 * control(b);
         }

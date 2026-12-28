@@ -135,7 +135,7 @@ await run(OUT, async ({ base, send, evaluate, waitFor, tap, click, shot, step, r
     await waitFor(`document.querySelector('.title')`);
     await sleep(900);
     const s = await saved();
-    assert(s.version === 4 && s.consumables.hammer === 3 && s.equippedBoardSkin === 'neon' && s.equippedUnitSkin === 'amber' && s.equippedMergeFx === 'meteor' && s.unitUpgrades.turtle === 2 && s.noAds, JSON.stringify(s));
+    assert(s.version === 5 && s.consumables.hammer === 3 && s.equippedBoardSkin === 'neon' && s.equippedUnitSkin === 'amber' && s.equippedMergeFx === 'meteor' && s.unitUpgrades.turtle === 2 && s.noAds, JSON.stringify(s));
     await shot('390-title-amber');
   });
 

@@ -678,7 +678,7 @@ await run(OUT, async ({ base, send, evaluate, waitFor, tap, click, shot, step, r
     await click('[aria-label="Langue"]');
     await click('.btn.lang[lang="de"]');
     const s = await saved();
-    assert(s.version === 4 && s.activeBattle === null && s.pearls === 777 && s.shells === 33 && !s.sound && !s.music && s.manualLocale === 'de' && Array.isArray(s.ownedSkinIds) && s.bestEndlessWave === 0, JSON.stringify(s));
+    assert(s.version === 5 && s.activeBattle === null && s.pearls === 777 && s.shells === 33 && !s.sound && !s.music && s.manualLocale === 'de' && Array.isArray(s.ownedSkinIds) && s.bestEndlessWave === 0, JSON.stringify(s));
   });
   await step('localStorage bị chặn vẫn chạy', async () => {
     const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `for (const m of ['getItem','setItem','removeItem']) Storage.prototype[m] = () => { throw new Error('blocked') }` });

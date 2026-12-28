@@ -12,7 +12,7 @@ import {
   whaleRescue, wipe,
 } from '../game/reefEngine.ts';
 import { levelById, nextStage } from '../game/reefWaves.ts';
-import type { Battle, BattleEvent, BlessingId, SkillId, SynergyId } from '../game/reefTypes.ts';
+import type { Battle, BattleEvent, BlessingId, SkillId, SynergyId, ZoneKind } from '../game/reefTypes.ts';
 import { ENEMY_SPECS } from '../game/reefUnits.ts';
 import { settle, settleEndless } from '../game/rewards.ts';
 import { restore, snapshot as saveSnapshot, worthSaving } from '../game/snapshot.ts';
@@ -22,6 +22,7 @@ import { paintItem } from '../render/skins.ts';
 import { getSave, updateSave } from '../storage.ts';
 import { SCREEN, useBack } from '../ui/back.ts';
 import { FitText } from '../ui/FitText.tsx';
+import type { Key } from '../i18n/locales/en.ts';
 import { FtueHand, type Point } from '../ui/FtueHand.tsx';
 import { CloseIcon, CrackIcon, InkIcon, LaunchIcon, PauseIcon, PearlIcon, RecoverIcon, ShellIcon, ShieldIcon, SummonIcon, TagIcon, TideIcon, VideoIcon, VortexIcon, HomeIcon, MapIcon, RestartIcon } from '../ui/icons.tsx';
 import { useTapGuard } from '../ui/guard.ts';
@@ -49,7 +50,7 @@ function hudOf(b: Battle) {
     board: b.cells.map((c) => c.unit?.id ?? c.type).join(),
     boss: boss
       ? {
-          kind: boss.kind as 'emperor' | 'volcano' | 'octoLord' | 'ancient',
+          kind: boss.kind,
           hp: Math.ceil((boss.hp / boss.maxHp) * 100),
           armor: boss.maxShield > 0 ? Math.ceil((boss.shield / boss.maxShield) * 100) : null,
           shelled: boss.kind === 'emperor' && !boss.slow,
@@ -143,6 +144,9 @@ function feedback(e: BattleEvent, view: ReturnType<typeof createBattleView>, hit
       view.shake(5);
       return sfx('armor', 0.8);
     case 'wipe': return sfx('wipe');
+    case 'hazard':
+      view.shake(e.kind === 'whirl' ? 3 : 5);
+      return sfx(e.kind === 'spark' ? 'zap' : e.kind === 'whirl' ? 'vortex' : 'splat', 0.9);
     case 'inkSpray': return sfx('splat');
     case 'phase':
       view.shake(14);
@@ -210,6 +214,8 @@ export function BattleScreen({ stage, resume, onPlay, onMap, onHome }: { stage: 
   const [shake, setShake] = useState<{ id: number; what: 'full' | 'poor' } | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [blessReady, setBlessReady] = useState(false);
+  /** Chương 6–10: thẻ giới thiệu màn ('intro') hoặc chú giải một loại ô. */
+  const [tip, setTip] = useState<'intro' | ZoneKind | null>(() => (level.zones && !saved ? 'intro' : null));
   const [hand, setHand] = useState<{ step: number; at: Point; to?: Point; close: Point } | null>(null);
   run.current = { speed, paused: paused || run.current.held, aiming, held: run.current.held };
   const skillRef = useRef(skill);
@@ -479,7 +485,7 @@ export function BattleScreen({ stage, resume, onPlay, onMap, onHome }: { stage: 
   const fighting = hud.phase === 'battle';
   const sellCell = selling !== null ? b.cells[selling] : null;
   const sellPrice = sellCell?.unit ? sellValue(sellCell.unit.tier) : sellCell?.type === 'shell_econ' ? sellValue(1) : null;
-  const next = level.endless ? '' : stage === '5-5' ? 'endless' : nextStage(stage);
+  const next = level.endless ? '' : nextStage(stage) || 'endless';
   const number = (n: number) => n.toLocaleString(locale);
   const synergyBadges = SYNERGIES.map((s) => ({ ...s, have: s.needs.filter((tag) => tags.includes(tag)).length })).filter((s) => s.have > 0);
   const title = level.endless
@@ -557,13 +563,18 @@ export function BattleScreen({ stage, resume, onPlay, onMap, onHome }: { stage: 
           <h1>
             <FitText text={title} />
           </h1>
-          <div className="chips">
+          <div className={`chips ${(level.zones?.length ?? 0) + Number(hud.tide !== 'none') > 2 ? 'tight' : ''}`}>
             {hud.tide !== 'none' && (
               <span className={`chip tide ${hud.tide}`}>
                 <TideIcon up={hud.tide === 'high'} />
                 <b>{t(`tide.${hud.tide}`)}</b>
               </span>
             )}
+            {level.zones?.map(({ kind }) => (
+              <button key={kind} className={`chip zone ${kind}`} data-zone={kind} aria-expanded={tip === kind} onClick={() => setTip(tip === kind ? null : kind)}>
+                <b>{t(`zone.${kind}`)}</b>
+              </button>
+            ))}
           </div>
         </div>
         <div className="purse">
@@ -579,9 +590,15 @@ export function BattleScreen({ stage, resume, onPlay, onMap, onHome }: { stage: 
       </header>
 
       <div className="stage" ref={area}>
+        {tip && !(tip === 'intro' && (hud.wave > 0 || hud.phase !== 'prep')) && (
+          <button className="stage-tip" data-tip={tip} onClick={() => setTip(null)}>
+            <strong>{tip === 'intro' ? t(`stage.${stage}.name` as Key) : t(`zone.${tip}`)}</strong>
+            <span>{tip === 'intro' ? t(`stage.${stage}.tip` as Key) : t(`zone.${tip}.tip`)}</span>
+          </button>
+        )}
         {hud.boss && (
           <div className="boss" data-shelled={hud.boss.shelled} data-inked={hud.boss.inked} data-phase={hud.boss.phase}>
-            <FitText text={`${hud.boss.mutant ? `${t('enemy.mutant')} · ` : ''}${t(`enemy.${hud.boss.kind}`)}`} />
+            <FitText text={`${hud.boss.mutant ? `${t('enemy.mutant')} · ` : ''}${t(`enemy.${hud.boss.kind}` as Key)}`} />
             {hud.boss.armor !== null && (
               <span className="armor-row">
                 {hud.boss.shelled || (hud.boss.kind !== 'emperor' && hud.boss.armor > 0) ? <ShieldIcon /> : <CrackIcon />}

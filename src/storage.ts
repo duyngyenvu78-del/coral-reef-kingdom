@@ -1,10 +1,11 @@
 import type { DailyMissions, MissionId } from './game/missions.ts';
 import { ITEM_IDS, MAX_LEVEL, isFreeSkin, skinById, type BoardSkin, type FxSkin, type ItemId, type SkinKind, type UnitSkin } from './game/shopCatalog.ts';
+import { FINAL_STAGE, levelById, nextStage } from './game/reefWaves.ts';
 import { isActiveBattle, type ActiveBattle } from './game/snapshot.ts';
 import { isLocale, type Locale } from './i18n/types.ts';
 
 export interface Save {
-  version: 4;
+  version: 5;
   localeMode: 'auto' | 'manual';
   manualLocale: Locale | null;
   detectedCountry: string;
@@ -17,6 +18,8 @@ export interface Save {
   stars: Record<string, number>;
   ftueDone: boolean;
   bestEndlessWave: number;
+  /** Đã mở Vực Thẳm Vô Tận. */
+  abyssUnlocked: boolean;
   chapterClearCount: Record<string, number>;
   unitUpgrades: Record<string, number>;
   consumables: Record<ItemId, number>;
@@ -39,7 +42,7 @@ export interface Save {
 const KEY = 'crk.save';
 
 export const defaultSave = (): Save => ({
-  version: 4,
+  version: 5,
   localeMode: 'auto',
   manualLocale: null,
   detectedCountry: '',
@@ -51,6 +54,7 @@ export const defaultSave = (): Save => ({
   stars: {},
   ftueDone: false,
   bestEndlessWave: 0,
+  abyssUnlocked: false,
   chapterClearCount: {},
   unitUpgrades: {},
   consumables: { hammer: 0, star: 0, charge: 0, shield: 0 },
@@ -86,13 +90,21 @@ function equipped<T extends string>(v: unknown, kind: SkinKind, owned: string[],
   return skin && skin.kind === kind && (isFreeSkin(skin) || owned.includes(skin.id)) ? (v as T) : fallback;
 }
 
+/** Màn đã mở; đã thắng nó mà nay có màn kế (cập nhật thêm chương) thì mở luôn màn kế. */
+function unlocked(v: unknown, stars: Record<string, number>) {
+  if (typeof v !== 'string' || v === 'endless' || !levelById(v)) return '1-1';
+  let stage = v;
+  while (stars[stage] && nextStage(stage)) stage = nextStage(stage);
+  return stage;
+}
+
 function missions(v: unknown): DailyMissions | null {
   const m = record(v);
   if (typeof m.date !== 'string') return null;
   return { date: m.date, ids: strings(m.ids) as MissionId[], progress: counts(m.progress), claimed: strings(m.claimed) as MissionId[], chest: flag(m.chest, false) };
 }
 
-/** Chỉ nhận đúng kiểu; trường hỏng quay về mặc định. Bản lưu v1–v3 được nâng lên v4, giữ nguyên dữ liệu cũ. */
+/** Chỉ nhận đúng kiểu; trường hỏng quay về mặc định. Bản lưu v1–v4 được nâng lên v5, giữ nguyên dữ liệu cũ. */
 export function sanitize(raw: unknown): Save {
   const d = defaultSave();
   if (!raw || typeof raw !== 'object') return d;
@@ -102,8 +114,9 @@ export function sanitize(raw: unknown): Save {
   const consumables = record(s.consumables);
   const perks = record(s.perks);
   const ads = record(s.adDailyCounts);
+  const stars = counts(s.stars, 3);
   return {
-    version: 4,
+    version: 5,
     localeMode: s.localeMode === 'manual' && manual ? 'manual' : 'auto',
     manualLocale: manual,
     detectedCountry: typeof s.detectedCountry === 'string' && /^[A-Z]{2}$/.test(s.detectedCountry) ? s.detectedCountry : '',
@@ -111,10 +124,12 @@ export function sanitize(raw: unknown): Save {
     music: flag(s.music, d.music),
     pearls: count(s.pearls, d.pearls),
     shells: count(s.shells, d.shells),
-    unlockedStage: typeof s.unlockedStage === 'string' && /^[1-5]-[1-5]$/.test(s.unlockedStage) ? s.unlockedStage : d.unlockedStage,
-    stars: counts(s.stars, 3),
+    unlockedStage: unlocked(s.unlockedStage, stars),
+    stars,
     ftueDone: flag(s.ftueDone, d.ftueDone),
     bestEndlessWave: count(s.bestEndlessWave, 0),
+    // Trước v5, thắng 5-5 là mở Vực Thẳm: giữ nguyên quyền cho người chơi cũ.
+    abyssUnlocked: flag(s.abyssUnlocked, false) || !!stars[FINAL_STAGE] || (count(s.version, 0) < 5 && (!!stars['5-5'] || count(s.bestEndlessWave, 0) > 0)),
     chapterClearCount: counts(s.chapterClearCount),
     unitUpgrades: counts(s.unitUpgrades, MAX_LEVEL),
     consumables: Object.fromEntries(ITEM_IDS.map((id) => [id, count(consumables[id], 0)])) as Save['consumables'],

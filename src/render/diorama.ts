@@ -198,6 +198,11 @@ const ROCKS: Record<number, Tone> = {
   3: ['#ffd6a8', '#ae6356', '#402340'],
   4: ['#e4e8c8', '#6d858d', '#223a50'],
   5: ['#9c94f4', '#392c86', '#100936'],
+  6: ['#b8ccc8', '#4f6870', '#17242f'],
+  7: ['#eaffff', '#6cc4cc', '#1d5678'],
+  8: ['#c6d2c0', '#56706c', '#1c3036'],
+  9: ['#c3a4ff', '#4a2f9c', '#160a46'],
+  10: ['#d9ceff', '#5c52a8', '#1c1650'],
 };
 
 /** Một khối đá gồ ghề, mặt trên-trái bắt sáng. */
@@ -233,7 +238,7 @@ function boulder(k: Ctx, x: number, y: number, rx: number, ry: number, tone: Ton
 }
 
 /** Vách rạn hai sườn: xa (mờ, thấp) → giữa → gần (đậm, to). Che mép cắt và đóng khung sân. */
-export function paintWalls(k: Ctx, f: Field, theme: Theme, chapter: number) {
+export function paintWalls(k: Ctx, f: Field, theme: Theme, chapter: number, variant = 0) {
   const { W, H, cell, boardTop } = f;
   const top = horizonOf(f);
   const tone = ROCKS[chapter];
@@ -241,7 +246,7 @@ export function paintWalls(k: Ctx, f: Field, theme: Theme, chapter: number) {
   for (let layer = 0; layer < 3; layer++) {
     const [sheet, l] = surface(W, H, layer === 0 ? 0.45 : Math.min(2, window.devicePixelRatio || 1));
     for (const side of [-1, 1]) {
-      const rand = rng(31 + layer * 17 + (side + 1) * 7);
+      const rand = rng(31 + layer * 17 + (side + 1) * 7 + variant);
       const count = [6, 5, 4][layer];
       for (let i = 0; i < count; i++) {
         const t = (i + [0.1, 0.45, 0.75][layer]) / count;
@@ -255,7 +260,8 @@ export function paintWalls(k: Ctx, f: Field, theme: Theme, chapter: number) {
         boulder(l, x, y, rx, ry, tone, i * 13 + layer * 101 + side + 3);
         // lấp kín phần ngoài mép màn
         boulder(l, side < 0 ? -rx * 0.35 : W + rx * 0.35, y + ry * 0.5, rx, ry, tone, i * 29 + layer + 5);
-        if (layer === 0) continue;
+        // Chương 6–10 trang trí theo từng màn ở sceneDecor.ts.
+        if (layer === 0 || chapter > 5) continue;
         const cxr = x - side * rx * 0.45;
         const cy = y - ry * 0.62;
         const size = cell * 0.36 * s;
@@ -561,7 +567,7 @@ export function foregroundLayer(f: Field, chapter: number): HTMLCanvasElement {
   k.fillRect(0, 0, W, H);
   const rand = rng(57);
   k.lineCap = 'round';
-  const color = chapter === 5 ? 'rgba(30,18,80,.6)' : chapter === 3 ? 'rgba(70,30,54,.5)' : 'rgba(4,54,64,.5)';
+  const color = chapter === 5 || chapter > 8 ? 'rgba(30,18,80,.6)' : chapter === 3 ? 'rgba(70,30,54,.5)' : 'rgba(4,54,64,.5)';
   for (const side of [-1, 1])
     for (let i = 0; i < 4; i++) {
       const x = side < 0 ? i * cell * 0.09 - cell * 0.1 : W - i * cell * 0.09 + cell * 0.1;

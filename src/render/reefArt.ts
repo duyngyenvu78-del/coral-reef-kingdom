@@ -1058,8 +1058,167 @@ function ancientBody(c: Ctx, tone: Tone, plate: Tone | null, glow: string) {
 const ancient = (c: Ctx) => ancientBody(c, ['#a8fff0', '#1f8f9e', '#0b2f5a'], ['#f2fbff', '#86b7d4', '#2d4f7c'], '90,255,230');
 const ancient2 = (c: Ctx) => ancientBody(c, ['#ffc0e8', '#c22f9c', '#3a0a5e'], null, '255,90,190');
 
-export type EnemyArt = 'crab' | 'stoneCrab' | 'swordfish' | 'jelly' | 'emperor' | 'crablet' | 'hermit' | 'hammerShark' | 'shard' | 'volcano' | 'octoLord' | 'ancient' | 'ancient2';
+export type EnemyArt = 'crab' | 'stoneCrab' | 'swordfish' | 'jelly' | 'emperor' | 'crablet' | 'hermit' | 'hammerShark' | 'shard' | 'volcano' | 'octoLord' | 'ancient' | 'ancient2'
+  | 'magmaCrab' | 'furnace' | 'iceUrchin' | 'glacier' | 'anchorEel' | 'wreckKing' | 'stormRay' | 'jellyEmperor' | 'abyssGuard' | 'primordial';
+// ── Chương 6–10: mượn thân quái sẵn có, đổi màu và đeo phụ kiện riêng cho từng loại ──
+
+/** Phủ màu lên phần đã vẽ của thân gốc (vẽ ở canvas riêng nên không lem ra phụ kiện). */
+function tinted(c: Ctx, paint: (k: Ctx) => void, color: string, alpha: number) {
+  const el = document.createElement('canvas');
+  const { a, d, e, f } = c.getTransform();
+  el.width = c.canvas.width;
+  el.height = c.canvas.height;
+  const k = el.getContext('2d')!;
+  k.setTransform(a, 0, 0, d, e, f);
+  paint(k);
+  k.setTransform(1, 0, 0, 1, 0, 0);
+  // đổi sắc độ nhưng giữ sáng tối của thân gốc, rồi cắt lại theo đúng hình gốc
+  const flat = document.createElement('canvas');
+  flat.width = el.width;
+  flat.height = el.height;
+  const g = flat.getContext('2d')!;
+  g.drawImage(el, 0, 0);
+  g.globalCompositeOperation = 'color';
+  g.globalAlpha = alpha;
+  g.fillStyle = color;
+  g.fillRect(0, 0, el.width, el.height);
+  g.globalCompositeOperation = 'destination-in';
+  g.globalAlpha = 1;
+  g.drawImage(el, 0, 0);
+  k.clearRect(0, 0, el.width, el.height);
+  k.drawImage(flat, 0, 0);
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.drawImage(el, 0, 0);
+  c.restore();
+}
+const spikes = (c: Ctx, tone: Tone, list: [number, number, number, number][]) => {
+  for (const [x, y, h, lean] of list) crystal(c, x, y, h, tone, lean);
+};
+const halo = (c: Ctx, rgb: string) => {
+  const g = c.createRadialGradient(0, -48, 14, 0, -48, 64);
+  g.addColorStop(0, `rgba(${rgb},.55)`);
+  g.addColorStop(1, `rgba(${rgb},0)`);
+  c.fillStyle = g;
+  c.fillRect(-68, -114, 136, 132);
+};
+const stroke = (c: Ctx, color: string, w: number, pts: [number, number][]) => {
+  c.strokeStyle = color;
+  c.lineWidth = w;
+  c.lineCap = c.lineJoin = 'round';
+  c.beginPath();
+  pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+  c.stroke();
+};
+const FIRE: Tone = ['#fff0c0', '#ff8a2a', '#a82c10'];
+const FROST: Tone = ['#ffffff', '#8ff0ee', '#2a7ea8'];
+const SPARK: Tone = ['#ffffff', '#ffe45c', '#b07a10'];
+const ROYAL: Tone = ['#fff6c4', '#ffc247', '#a85f14'];
+
+function anchorShape(c: Ctx, x: number, y: number, s: number) {
+  for (const [color, w] of [['#1d4f52', 7], ['#7fc4a6', 3.5]] as const) {
+    stroke(c, color, w * s, [[x, y - 22 * s], [x, y + 8 * s]]);
+    stroke(c, color, w * s, [[x - 8 * s, y - 14 * s], [x + 8 * s, y - 14 * s]]);
+    stroke(c, color, w * s, [[x - 14 * s, y - 2 * s], [x - 8 * s, y + 9 * s], [x, y + 11 * s], [x + 8 * s, y + 9 * s], [x + 14 * s, y - 2 * s]]);
+  }
+}
+function crown(c: Ctx, y: number, w: number) {
+  solid(c, (k) => {
+    k.beginPath();
+    k.moveTo(-w, y);
+    for (let i = 0; i <= 4; i++) k.lineTo(-w + (i * w) / 2, y - (i % 2 ? 6 : 20));
+    k.lineTo(w, y);
+    k.closePath();
+  }, ROYAL, [-w, y - 20, w * 2, 20], 2);
+  pearl(c, 0, y - 23, 5);
+}
+
+function magmaCrab(c: Ctx) {
+  halo(c, '255,130,40');
+  spikes(c, FIRE, [[-26, -46, 26, -0.6], [0, -54, 32, 0], [26, -46, 26, 0.6]]);
+  tinted(c, stoneCrab, '#8a4a3a', 0.45);
+  for (const pts of [[[-20, -52], [-8, -42], [-14, -30]], [[18, -56], [10, -44], [20, -34]], [[-2, -40], [4, -30]]] as [number, number][][]) stroke(c, '#ffb03a', 3.5, pts);
+  angryEyes(c, 0, -24, 11, 6);
+}
+function furnace(c: Ctx) {
+  halo(c, '255,110,30');
+  for (const [x, h] of [[-30, 26], [-6, 34], [24, 30]]) {
+    solid(c, (k) => { k.beginPath(); k.roundRect(x - 8, -86 - h / 2, 16, h, 4); }, ['#b4c8c6', '#566c74', '#1d2b3a'], [x - 8, -86 - h / 2, 16, h], 2);
+    solid(c, ellipse(x, -86 - h / 2, 8, 4), FIRE, [x - 8, -90 - h / 2, 16, 8], 0);
+  }
+  tinted(c, volcano, '#3c6478', 0.55);
+  solid(c, ellipse(0, -56, 14, 14), FIRE, [-14, -70, 28, 28], 2);
+  angryEyes(c, 0, -27, 11, 6.5);
+}
+function iceUrchin(c: Ctx) {
+  halo(c, '150,255,240');
+  for (let i = 0; i < 13; i++) {
+    const a = Math.PI * (0.9 + (i / 12) * 1.2);
+    crystal(c, Math.cos(a) * 24, -38 + Math.sin(a) * 24, 28, FROST, a + Math.PI / 2);
+  }
+  solid(c, ellipse(0, -36, 28, 26), ['#e8ffff', '#4fc0cc', '#135a80'], [-28, -62, 56, 52], 4);
+  angryEyes(c, 0, -36, 10, 6);
+}
+function glacier(c: Ctx) {
+  halo(c, '130,220,255');
+  spikes(c, FROST, [[-36, -66, 30, -0.55], [-16, -82, 30, -0.2], [16, -82, 30, 0.2], [36, -66, 30, 0.55]]);
+  tinted(c, emperor, '#35c4ee', 0.95);
+  spikes(c, FROST, [[0, -66, 34, 0]]);
+  angryEyes(c, 0, -27, 12, 6.5);
+}
+function anchorEel(c: Ctx) {
+  const tone: Tone = ['#cfeccb', '#4f9d86', '#173f48'];
+  solid(c, taper([[-34, -96], [18, -80], [-20, -52], [2, -28]], 8, 26), tone, [-40, -100, 66, 80], 3);
+  solid(c, ellipse(2, -24, 22, 20), tone, [-20, -44, 44, 40], 4);
+  for (const [x, y] of [[-12, -72], [-2, -54]]) solid(c, ellipse(x, y, 5, 5), ROYAL, [x - 5, y - 5, 10, 10], 0);
+  angryEyes(c, 2, -28, 9, 5.5);
+  anchorShape(c, 30, -34, 1.1);
+}
+function wreckKing(c: Ctx) {
+  halo(c, '255,200,100');
+  solid(c, (k) => { k.beginPath(); k.moveTo(-34, -56); k.lineTo(-24, -96); k.lineTo(26, -96); k.lineTo(36, -56); k.closePath(); }, ['#c4cfc8', '#6b7f7c', '#2a3c46'], [-34, -96, 70, 40], 3);
+  stroke(c, '#2a3c46', 3, [[-30, -70], [32, -70]]);
+  stroke(c, '#2a3c46', 3, [[-27, -83], [29, -83]]);
+  tinted(c, emperor, '#2f9a80', 0.92);
+  for (const x of [-44, 44]) anchorShape(c, x, -74, 0.85);
+  solid(c, ellipse(0, -76, 8, 10), ['#fff8d0', '#ffd262', '#b8741a'], [-8, -86, 16, 20], 2);
+  angryEyes(c, 0, -27, 12, 6.5);
+}
+function stormRay(c: Ctx) {
+  halo(c, '255,230,90');
+  const tone: Tone = ['#f3d6ff', '#8a52e0', '#2a1478'];
+  solid(c, taper([[0, -62], [6, -90], [-8, -104]], 9, 2), tone, [-12, -106, 24, 46], 0);
+  solid(c, (k) => { k.beginPath(); k.moveTo(0, -8); k.quadraticCurveTo(-18, -28, -54, -58); k.quadraticCurveTo(-24, -72, 0, -70); k.quadraticCurveTo(24, -72, 54, -58); k.quadraticCurveTo(18, -28, 0, -8); k.closePath(); }, tone, [-54, -72, 108, 66], 4);
+  for (const s of [-1, 1]) stroke(c, '#ffe45c', 3, [[s * 44, -57], [s * 30, -52], [s * 34, -46], [s * 18, -40]]);
+  angryEyes(c, 0, -46, 10, 6);
+}
+function jellyEmperor(c: Ctx) {
+  halo(c, '255,90,210');
+  c.save();
+  c.scale(1.12, 1.02);
+  tinted(c, jelly, '#ff3fb4', 0.6);
+  c.restore();
+  crown(c, -84, 24);
+  for (const s of [-1, 1]) spikes(c, SPARK, [[s * 34, -70, 18, s * 0.7]]);
+  angryEyes(c, 0, -57, 12, 6.5);
+}
+function abyssGuard(c: Ctx) {
+  halo(c, '140,130,255');
+  tinted(c, hermit, '#4a3ac0', 0.8);
+  solid(c, (k) => { k.beginPath(); k.moveTo(-42, -52); k.lineTo(-18, -52); k.lineTo(-20, -24); k.lineTo(-30, -12); k.lineTo(-40, -24); k.closePath(); }, ROYAL, [-42, -52, 24, 40], 2);
+  stroke(c, '#7d4f14', 4, [[34, -4], [34, -78]]);
+  spikes(c, ['#e8e2ff', '#7f72ea', '#27207a'], [[34, -76, 24, 0]]);
+  angryEyes(c, 0, -26, 9, 5.5);
+}
+function primordial(c: Ctx) {
+  halo(c, '255,210,110');
+  for (const s of [-1, 1]) spikes(c, ['#e8e2ff', '#7f72ea', '#27207a'], [[s * 40, -74, 34, s * 0.55], [s * 52, -50, 26, s * 0.95]]);
+  ancientBody(c, ['#b8b0ff', '#4a3cb0', '#160f52'], ['#fff6c4', '#dca43c', '#6e440f'], '255,215,130');
+  crown(c, -86, 26);
+}
+
 export const ENEMY_PAINTERS: Record<EnemyArt, (c: Ctx) => void> = {
+  magmaCrab, furnace, iceUrchin, glacier, anchorEel, wreckKing, stormRay, jellyEmperor, abyssGuard, primordial,
   crab, stoneCrab, swordfish, jelly, emperor, crablet: crab, hermit, hammerShark, shard, volcano, octoLord, ancient, ancient2,
 };
 

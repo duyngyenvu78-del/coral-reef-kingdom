@@ -14,7 +14,9 @@ export type Tier = 1 | 2 | 3 | 4 | 5;
 export type TileType = 'normal' | 'rock' | 'shell_econ';
 export type EnemyKind =
   | 'crab' | 'stoneCrab' | 'swordfish' | 'jelly' | 'emperor' | 'crablet'
-  | 'hermit' | 'hammerShark' | 'shard' | 'volcano' | 'octoLord' | 'ancient';
+  | 'hermit' | 'hammerShark' | 'shard' | 'volcano' | 'octoLord' | 'ancient'
+  // Chương 6–10: Mini-Boss rồi Boss của từng chương.
+  | 'magmaCrab' | 'furnace' | 'iceUrchin' | 'glacier' | 'anchorEel' | 'wreckKing' | 'stormRay' | 'jellyEmperor' | 'abyssGuard' | 'primordial';
 export type TideMode = 'none' | 'gentle' | 'full';
 export type Tide = 'none' | 'high' | 'low';
 export type SkillId = 'vortex' | 'shield';
@@ -128,6 +130,7 @@ export type BattleEvent =
   | { type: 'item'; item: ItemId; x: number; y: number }
   | { type: 'evolve'; cell: number; tier: Tier }
   | { type: 'whale' }
+  | { type: 'hazard'; kind: ZoneKind; cells: number[] }
   | { type: 'won' }
   | { type: 'lost' };
 
@@ -136,6 +139,16 @@ export interface Spawn {
   count: number;
   every: number;
   after?: number;
+}
+
+/** Địa hình chơi của Chương 6–10, khai báo theo màn (không lưu trong snapshot). */
+export type ZoneKind = 'power' | 'vent' | 'ice' | 'chain' | 'spark' | 'whirl';
+export interface Zone {
+  kind: ZoneKind;
+  /** Danh sách ô, đổi theo đợt sóng (spark, whirl: đổi cả theo nhịp). whirl: ô góc trên-trái của khối 2×2. */
+  sets: number[][];
+  /** Giây giữa hai nhịp (vent, spark, whirl). */
+  period?: number;
 }
 
 export interface Level {
@@ -153,6 +166,11 @@ export interface Level {
   /** Có Giáp Đá dày hoặc Boss giáp: Smart Summon bảo hiểm Tôm Hùm/Bạch Tuộc. */
   counters?: boolean;
   endless?: boolean;
+  zones?: Zone[];
+  /** Quái thường chỉ ra ở các cột này. */
+  lanes?: number[];
+  /** Hệ số tốc độ quái thường. */
+  rush?: number;
   waves: Spawn[][];
 }
 

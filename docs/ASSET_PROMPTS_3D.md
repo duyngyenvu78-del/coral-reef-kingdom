@@ -325,6 +325,68 @@ the same ancient leviathan with armor broken off, exposed magenta-violet glowing
 ```
 
 
+### Quái và trùm Chương 6–10
+
+**Cua Dung Nham (mini-boss ch.6)** → `magmaCrab.webp` · 384×384 px · ≤ 40 KB
+
+```
+a stocky basalt crab with glowing amber lava cracks and three crystal-like flame shards on its back, grumpy eyes
+```
+
+**Cự Ốc Lò Nhiệt (boss 6-5)** → `furnace.webp` · 512×512 px · ≤ 90 KB
+
+```
+a giant conch whose shell is a blue-grey basalt furnace with three stubby chimneys and a glowing amber core
+```
+
+**Nhím Băng (mini-boss ch.7)** → `iceUrchin.webp` · 384×384 px · ≤ 40 KB
+
+```
+a round teal sea urchin with thick translucent ice-crystal spines
+```
+
+**Bạo Chúa Băng Hải (boss 7-5)** → `glacier.webp` · 512×512 px · ≤ 90 KB
+
+```
+a huge crab emperor made of pale turquoise glacier ice with a crown of ice spikes
+```
+
+**Lươn Mỏ Neo (mini-boss ch.8)** → `anchorEel.webp` · 384×384 px · ≤ 40 KB
+
+```
+a coiled verdigris-green eel with brass portholes-like spots dragging a small rusty anchor
+```
+
+**Vua Giáp Xác Tàu (boss 8-5)** → `wreckKing.webp` · 512×512 px · ≤ 100 KB
+
+```
+a huge teal crab carrying the broken stern of a wooden shipwreck on its back, two anchors as trophies, a warm yellow lantern
+```
+
+**Đuối Bão (mini-boss ch.9)** → `stormRay.webp` · 384×384 px · ≤ 40 KB
+
+```
+a violet manta ray with yellow lightning markings on both wings and a thin curled tail
+```
+
+**Sứa Đại Đế (boss 9-5)** → `jellyEmperor.webp` · 512×512 px · ≤ 100 KB
+
+```
+a majestic magenta glowing jellyfish wearing a golden crown, small yellow spark crystals on its bell
+```
+
+**Cận Vệ Vực Sâu (mini-boss ch.10)** → `abyssGuard.webp` · 384×384 px · ≤ 40 KB
+
+```
+an indigo hermit-crab temple guard with a golden shield and a crystal-tipped spear
+```
+
+**Chúa Tể Đại Dương (boss 10-5)** → `primordial.webp` · 512×512 px · ≤ 110 KB
+
+```
+an ancient ocean sovereign in violet-blue stone armor with gold inlays, a golden crown and two fans of purple crystals behind it
+```
+
 ## 5. Công trình Living Kingdom (nhóm `buildings`)
 
 Đáy công trình ở mép dưới. Đèn, đèn lồng, cá và cực quang chuyển động vẫn do code vẽ đè lên theo vị trí của hình cũ: giữ bố cục gần giống hình hiện tại (đỉnh đèn hải đăng ở trên cùng, cổng vòm rỗng ở giữa) và soát lại sau khi thả ảnh.
@@ -567,3 +629,48 @@ Key được đọc ở: `src/render/spriteLoader.ts` (`unitArt`), `skins.ts`, `
 2. `npm run build && node scripts/qa-release.mjs` – 0 lỗi console, 0 404, chụp lại các màn.
 3. Soát bằng mắt: chân quân chạm bệ, trùm không che thanh máu, công trình khớp đèn/cá chuyển động, Cá Voi bơi đúng hướng.
 4. Dung lượng: game tải **toàn bộ** ảnh trong manifest ở màn chờ (chờ tối đa 2,5 giây). Giữ tổng ≤ 3,5 MB; đủ cả bộ đúng ngân sách trên là khoảng 3,3 MB, mạng chậm sẽ thấy hình vẽ bằng code trước.
+
+## 10. Phông nền tham chiếu Chương 6–10
+
+Không nằm trong manifest: cảnh và 25 biến thể theo màn đang vẽ bằng code (`src/render/scenes.ts`, `sceneDecor.ts`). Dùng các prompt này làm ảnh tham chiếu mỹ thuật (tỉ lệ dọc 9:16, chừa trống giữa khung cho bàn chơi; bỏ `background scenery, floor plane` khỏi negative prompt).
+
+**Chương 6 · Miệng Thủy Nhiệt** (màn 6-1 … 6-5)
+
+```
+underwater diorama backdrop, blue-grey basalt columns, hydrothermal chimneys with amber vents, red tube worms, empty sandy center
+```
+
+Biến thể theo màn: one central smoker → twin smokers → basalt ridge glowing orange → cool teal ridge → deep red boss vent.
+
+**Chương 7 · Thềm Băng Pha Lê** (màn 7-1 … 7-5)
+
+```
+underwater diorama backdrop, turquoise crystal ice, marine snow, frost fans, empty sandy center
+```
+
+Biến thể theo màn: bright ice arch → blue glacier wall → white blizzard → teal arch → deep navy throne.
+
+**Chương 8 · Nghĩa Địa Tàu Đắm** (màn 8-1 … 8-5)
+
+```
+underwater diorama backdrop, salt-bleached grey-blue wood, jade verdigris metal, soft yellow lanterns, empty sandy center
+```
+
+Biến thể theo màn: mast with torn sail → broken hull with spilled coins → ribs and cannons → dark mast and anchors → lantern-lit flagship.
+
+**Chương 9 · Vùng Sứa Bão Từ** (màn 9-1 … 9-5)
+
+```
+underwater diorama backdrop, deep blue water, magenta bioluminescent jellies, coils and prisms, empty sandy center
+```
+
+Biến thể theo màn: lone giant jelly → pink arcs → blue charge vortex → purple spore vortex → crimson-magenta throne.
+
+**Chương 10 · Điện Ngọc Đáy Vực** (màn 10-1 … 10-5)
+
+```
+underwater diorama backdrop, violet-blue crystals, ancient gold temple architecture, empty sandy center
+```
+
+Biến thể theo màn: golden temple → crystal twin vortex → obelisk corridor → ringed colossus → throne colossus with golden halo.
+

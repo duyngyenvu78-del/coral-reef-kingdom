@@ -1,6 +1,6 @@
 // Người chơi máy dùng cho battle-sim.mjs, chạy trên đúng engine của game.
 import {
-  canMerge, castSkill, chooseBlessing, createBattle, drop, flanking, freeCells, sell, startWave, step, summon, summonCost, wipe,
+  canMerge, castSkill, chooseBlessing, createBattle, drop, flanking, freeCells, inZone, sell, startWave, step, summon, summonCost, wipe,
 } from '../src/game/reefEngine.ts';
 import { waveSpawns } from '../src/game/reefWaves.ts';
 import { COLS } from '../src/game/reefTypes.ts';
@@ -23,7 +23,7 @@ const rockAbove = (b, i) => {
 
 /** Xếp đội hình: trải đều cột (hoặc dồn hai sườn), đúng hàng, Cá Ngựa tránh đứng sau Đá Ngầm. */
 function arrange(b) {
-  const units = b.cells.flatMap((c, i) => (c.unit ? [{ id: c.unit.id, kind: c.unit.kind, tier: c.unit.tier }] : []));
+  const units = b.cells.flatMap((c, i) => (c.unit && !inZone(b, i, 'chain') ? [{ id: c.unit.id, kind: c.unit.kind, tier: c.unit.tier }] : []));
   units.sort((a, c) => c.tier - a.tier);
   const load = Array(COLS).fill(0);
   const taken = new Set();
@@ -32,11 +32,12 @@ function arrange(b) {
     let best = -1;
     let score = Infinity;
     for (let i = 0; i < b.cells.length; i++) {
-      if (taken.has(i) || b.cells[i].type !== 'normal' || b.cells[i].ink > 0) continue;
+      if (taken.has(i) || b.cells[i].type !== 'normal' || b.cells[i].ink > 0 || inZone(b, i, 'chain')) continue;
       const col = i % COLS;
       const edge = sides ? Math.abs(Math.abs(col - 2) - 1.5) * 8 : Math.abs(col - 2) * 0.1;
       const blind = u.kind === 'seahorse' && rockAbove(b, i) ? 25 : 0;
-      const s = load[col] * 10 + ROW_PREF[u.kind].indexOf(Math.floor(i / COLS)) * 2 + edge + blind;
+      const hazard = (inZone(b, i, 'ice') ? 6 : 0) + (inZone(b, i, 'spark') ? 5 : 0) + (inZone(b, i, 'vent') && u.kind !== 'turtle' ? 5 : 0) - (inZone(b, i, 'power') ? 4 : 0);
+      const s = load[col] * 10 + ROW_PREF[u.kind].indexOf(Math.floor(i / COLS)) * 2 + edge + blind + hazard;
       if (s < score) [best, score] = [i, s];
     }
     if (best < 0) continue;

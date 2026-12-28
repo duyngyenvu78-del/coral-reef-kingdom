@@ -66,6 +66,36 @@ export const THEMES: Record<number, Theme> = {
     reef: ['rgba(70,52,150,.6)', 'rgba(32,18,86,.85)'], floor: ['#1d1a5e', '#2c2a72', '#3d3a82', '#1a1246'],
     rays: '150,130,255', caustic: '130,255,230',
   },
+  // Miệng Thủy Nhiệt: bazan xanh xám, khe cam hổ phách.
+  6: {
+    water: ['#c9d8d2', '#5f8c92', '#2f5a68', '#203c4e', '#2a3440', '#4a342e'], sun: '255,196,120',
+    reef: ['rgba(52,80,92,.62)', 'rgba(28,44,58,.82)'], floor: ['#2b4652', '#5d6f70', '#a08b72', '#4a3a36'],
+    rays: '255,186,100', caustic: '255,214,160',
+  },
+  // Thềm Băng Pha Lê.
+  7: {
+    water: ['#f0ffff', '#9ae6e4', '#4fb0cc', '#2a77a6', '#2f7f9a', '#62b4ba'], sun: '225,255,250',
+    reef: ['rgba(80,160,190,.5)', 'rgba(40,104,146,.7)'], floor: ['#3b86a2', '#a2d8d8', '#e8fbf4', '#6fb0bc'],
+    rays: '215,255,245', caustic: '240,255,255',
+  },
+  // Nghĩa Địa Tàu Đắm.
+  8: {
+    water: ['#d6e4cc', '#6f9c96', '#3a6a72', '#254852', '#263c42', '#4a5248'], sun: '255,226,150',
+    reef: ['rgba(60,90,92,.6)', 'rgba(32,54,60,.8)'], floor: ['#2e525a', '#6e8a80', '#b7ae88', '#4e564a'],
+    rays: '255,218,130', caustic: '238,232,190',
+  },
+  // Vùng Sứa Bão Từ.
+  9: {
+    water: ['#8a70d8', '#4a3aa0', '#2a2474', '#1a1456', '#241560', '#4a1c72'], sun: '255,160,240',
+    reef: ['rgba(110,60,170,.55)', 'rgba(46,22,104,.82)'], floor: ['#25206a', '#4a3892', '#7a58a8', '#2c1a58'],
+    rays: '230,140,255', caustic: '170,230,255',
+  },
+  // Điện Ngọc Đáy Vực: tím–lam và vàng cổ.
+  10: {
+    water: ['#c7c2ff', '#6a66cc', '#3a3a96', '#242368', '#2a2458', '#6a5030'], sun: '255,220,140',
+    reef: ['rgba(90,84,170,.55)', 'rgba(36,32,96,.82)'], floor: ['#2b2e78', '#58589c', '#cdb26e', '#584270'],
+    rays: '255,214,130', caustic: '224,210,255',
+  },
 };
 
 export function backdrop(c: Ctx, w: number, h: number, theme?: Theme) {

@@ -2,9 +2,11 @@
  * Sân đấu 2.5D: đường tiến quân phía trên, thềm san hô 5×4, Cổng Ngọc Trai ở đáy.
  * Chỉ vẽ: trạng thái lấy từ reefEngine, hiệu ứng lấy từ hàng đợi sự kiện.
  */
-import { CELLS, COLS, ROWS, SPAWN_Y, type Battle, type BattleEvent, type Enemy, type Unit } from '../game/reefTypes.ts';
+import { paintScene, particles } from './sceneDecor.ts';
+import { SCENES } from './scenes.ts';
+import { CELLS, COLS, ROWS, SPAWN_Y, type Battle, type BattleEvent, type Enemy, type Unit, type ZoneKind } from '../game/reefTypes.ts';
 import { ENEMY_SPECS } from '../game/reefUnits.ts';
-import { canMerge, flanking, isArmored, maxHpOf, mergeableCells } from '../game/reefEngine.ts';
+import { canMerge, flanking, isArmored, maxHpOf, mergeableCells, zoneCells } from '../game/reefEngine.ts';
 import { chapterOf } from '../game/reefWaves.ts';
 import { caustic, foregroundLayer, paintGate, paintSeabed, paintTerrace, paintWalls } from './diorama.ts';
 import { backdrop, farReef, surface, THEMES, type Rect } from './oceanScene.ts';
@@ -53,8 +55,11 @@ const LIFE: Partial<Record<BattleEvent['type'], number>> = {
   beam: 0.3, bounce: 0.25, bolt: 0.28, ink: 0.55, smash: 0.35, bump: 0.25, zap: 0.45, damage: 0.65, armorBreak: 0.5,
   shellBreak: 0.6, inkSpray: 0.5, wipe: 0.55, phase: 1.3, stunWave: 0.7, pulse: 0.7,
   item: 0.8, evolve: 0.7, whale: 3.2,
-  death: 0.6, merge: 0.6, summon: 0.45, sell: 0.6, econ: 1.1, vortex: 0.9, shield: 0.9, gateHit: 0.35, unitDown: 0.6,
+  hazard: 0.6, death: 0.6, merge: 0.6, summon: 0.45, sell: 0.6, econ: 1.1, vortex: 0.9, shield: 0.9, gateHit: 0.35, unitDown: 0.6,
 };
+
+/** Màu nhận diện từng loại ô. */
+const ZONE_RGB: Record<ZoneKind, string> = { power: '255,214,90', vent: '255,120,40', ice: '150,240,255', chain: '110,200,160', spark: '255,120,240', whirl: '150,150,255' };
 
 export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect | null) {
   const c = canvas.getContext('2d', { alpha: false })!;
@@ -110,7 +115,9 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     const field = { W, H, cx, cell, laneTop, boardTop };
     farReef(k, W, H, laneTop + (boardTop - laneTop) * 0.2, theme);
     paintSeabed(k, field, theme);
-    paintWalls(k, field, theme, chapter);
+    const scene = SCENES[battle.level.id];
+    paintWalls(k, field, theme, chapter, scene?.seed);
+    if (scene) paintScene(k, field, scene, theme.water[2]);
     if (chapter === 4) columns(k);
 
     // bệ đá 5×4 (màu theo skin đang trang bị)
@@ -216,7 +223,7 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     if (sprite) return sprite;
     const s = geo.cell;
     const boss = kind === 'ancient2' || !!ENEMY_SPECS[kind as Enemy['kind']].boss;
-    const big = boss ? bossSize() : kind === 'crablet' || kind === 'shard' ? 0.55 : kind === 'hammerShark' || kind === 'hermit' ? 0.98 : 0.86;
+    const big = boss ? bossSize() : ENEMY_SPECS[kind as Enemy['kind']].heavy ? 1.18 : kind === 'crablet' || kind === 'shard' ? 0.55 : kind === 'hammerShark' || kind === 'hermit' ? 0.98 : 0.86;
     const [el, k] = surface(s * big * 1.5, s * big * 1.5, dpr);
     k.translate(s * big * 0.75, s * big * 1.28);
     k.scale((s * big) / 100, (s * big) / 100);
@@ -383,12 +390,13 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     const cracked = e.kind === 'emperor' && e.slow > 0;
     const x = sx(e.x, e.y) + (cracked ? Math.sin(now * 46) * s * 0.025 : 0);
     // Boss cao: không cho đầu chui lên thanh máu Boss và HUD.
-    const floor = spec.boss ? geo.laneTop + (geo.boardTop - geo.laneTop < 170 ? 36 : 46) + s * bossSize() * 0.98 : -Infinity;
+    // 1.16: đỉnh vương miện/tinh thể của Boss cao nhất, tính theo cỡ thân.
+    const floor = spec.boss ? geo.laneTop + (geo.boardTop - geo.laneTop < 170 ? 32 : 40) + s * bossSize() * 1.16 : -Infinity;
     const y = Math.max(floor, sy(e.y) + s * 0.32);
     const dashing = !!spec.dash && !spec.boss && !e.slow && e.age > 2.2;
     const lunge = Math.max(0, 1 - (battle.time - e.attackedAt) / 0.2) * s * 0.14;
     const u = spec.boss ? s * (bossSize() / 1.75) : s;
-    const floaty = e.kind === 'jelly' || e.kind === 'octoLord';
+    const floaty = e.kind === 'jelly' || e.kind === 'octoLord' || e.kind === 'jellyEmperor' || e.kind === 'stormRay';
     const hop = e.freeze > 0 ? 0 : Math.abs(Math.sin(now * (floaty ? 3 : spec.boss ? 4 : 7) + e.id)) * s * (floaty ? 0.14 : 0.05);
     // vùng bóng đổ khi quái bơi vào
     contactShadow(c, x + 4, y, s * spec.size * 1.3, s * spec.size * 0.45, 0.42);
@@ -647,6 +655,13 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
       const at = cellPos(e.cell);
       for (let i = 0; i < 4; i++) pearl(c, at.x + Math.sin(i * 2.1) * s * 0.25, at.y - p * s * (0.8 + i * 0.25), s * 0.09);
       sparkle(c, at.x, at.y - s * 0.2, s * 0.4 * fade, fade);
+    } else if (e.type === 'hazard') {
+      c.globalCompositeOperation = 'lighter';
+      for (const i of e.cells) {
+        const at = cellPos(i);
+        glow(at.x, at.y - s * 0.2 - p * s * 0.3, s * (0.4 + p * 0.5), ZONE_RGB[e.kind], fade * 0.75);
+        if (e.kind === 'spark') zigzag(at.x, at.y - s * 1.1, at.x, at.y, fx.seed + i, 2.2, 'rgba(255,230,90,.6)');
+      }
     } else if (e.type === 'vortex') {
       const x = sx(e.x, e.y), y = sy(e.y);
       for (let i = 0; i < 5; i++) {
@@ -975,6 +990,79 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     c.restore();
   }
 
+  /** Cơ chế ô của Chương 6–10: màu và ký hiệu riêng, vòng đếm trước khi nổ nhịp. */
+  function zones(battle: Battle, now: number) {
+    for (const z of battle.level.zones ?? []) {
+      const set = zoneCells(battle, z);
+      const list = z.kind === 'whirl' ? set.flatMap((at) => [at, at + 1, at + COLS, at + COLS + 1]) : set;
+      const left = z.period && battle.phase === 'battle' ? z.period - (battle.waveTime % z.period) : Infinity;
+      const soon = left < 2;
+      const rgb = ZONE_RGB[z.kind];
+      for (const i of list) {
+        const p = cellPos(i);
+        const s = p.size;
+        c.save();
+        quad(c, i % COLS, Math.floor(i / COLS), 0.07, 9);
+        c.fillStyle = `rgba(${rgb},${soon ? 0.32 + Math.sin(now * 14) * 0.18 : 0.24})`;
+        c.fill();
+        c.strokeStyle = `rgba(${rgb},.95)`;
+        c.lineWidth = soon ? 3 : 1.8;
+        if (z.kind === 'whirl') c.setLineDash([6, 5]);
+        c.stroke();
+        c.setLineDash([]);
+        zoneMark(z.kind, p.x, p.y + geo.rowH * 0.1, s, now + i);
+        c.restore();
+      }
+      if (z.kind === 'whirl')
+        for (const at of set) {
+          const a = cellPos(at);
+          const b = cellPos(at + COLS + 1);
+          const [x, y] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+          c.strokeStyle = `rgba(${rgb},.9)`;
+          c.lineWidth = 3;
+          for (let k = 0; k < 2; k++) {
+            const turn = now * (soon ? 7 : 1.6) + k * Math.PI;
+            c.beginPath();
+            c.ellipse(x, y, a.size * 0.34, a.size * 0.27, 0, turn, turn + 2.2);
+            c.stroke();
+          }
+        }
+    }
+  }
+
+  function zoneMark(kind: ZoneKind, x: number, y: number, s: number, t: number) {
+    if (kind === 'power') sparkle(c, x, y, s * (0.2 + Math.sin(t * 3) * 0.03), 0.95);
+    else if (kind === 'vent') {
+      c.fillStyle = 'rgba(40,14,10,.75)';
+      ellipse(x, y + s * 0.1, s * 0.22, s * 0.1)(c);
+      c.fill();
+      for (let i = 0; i < 3; i++) {
+        const p = (t * 0.7 + i / 3) % 1;
+        c.fillStyle = `rgba(255,${160 + i * 30},70,${(1 - p) * 0.85})`;
+        ellipse(x + Math.sin(p * 6 + i) * s * 0.08, y + s * 0.08 - p * s * 0.45, s * 0.06 * (1 + p), s * 0.06 * (1 + p))(c);
+        c.fill();
+      }
+    } else if (kind === 'ice') {
+      c.strokeStyle = 'rgba(245,255,255,.95)';
+      c.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        const [dx, dy] = [Math.cos((i * Math.PI) / 3) * s * 0.26, Math.sin((i * Math.PI) / 3) * s * 0.2];
+        c.beginPath();
+        c.moveTo(x - dx, y - dy);
+        c.lineTo(x + dx, y + dy);
+        c.stroke();
+      }
+    } else if (kind === 'chain') {
+      for (const tilt of [-0.55, 0.55])
+        for (let i = -2; i <= 2; i++) {
+          c.strokeStyle = i % 2 ? '#dff2e4' : '#7fc4a6';
+          c.lineWidth = 2.5;
+          ellipse(x + i * s * 0.15, y + i * s * 0.15 * tilt, s * 0.09, s * 0.055, tilt)(c);
+          c.stroke();
+        }
+    } else if (kind === 'spark') zigzag(x - s * 0.22, y - s * 0.16, x + s * 0.2, y + s * 0.18, Math.floor(t * 8), 1.4, 'rgba(255,230,90,.75)');
+  }
+
   /** Mũi tên dòng xoáy ở đầu hai luồng sườn, hiện trước và lúc mới vào đợt. */
   function flankMarks(battle: Battle, now: number) {
     if (!flanking(battle) || !(battle.phase === 'prep' || (battle.phase === 'battle' && battle.waveTime < 3.5))) return;
@@ -1119,6 +1207,9 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     c.setTransform(dpr, 0, 0, dpr, jx * dpr, jy * dpr);
     water(battle, now);
     ambience(chapterOf(battle.level.id), now);
+    const scene = SCENES[battle.level.id];
+    if (scene) particles(c, scene.particle, W, H, now, calm ? 10 : 34);
+    zones(battle, now);
 
     // ánh ngọc của Vỏ Sò Ngọc
     battle.cells.forEach((cell, i) => {
@@ -1147,7 +1238,7 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     drawGate(battle, now);
 
     // quân và quái xếp theo chiều sâu
-    const layers: { y: number; draw: () => void }[] = [];
+    const layers: { y: number; unit?: true; draw: () => void }[] = [];
     battle.cells.forEach((cell, i) => {
       const u = cell.unit;
       if (!u) return;
@@ -1155,14 +1246,22 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
       const y = p.y + geo.rowH * 0.17;
       layers.push({
         y: Math.floor(i / COLS) + 0.5,
+        unit: true,
         draw: () => {
           drawUnitAt(u, p.x, y, now, view.drag?.from === i ? 0.3 : 1);
           if (!u.down && u.hp < maxHpOf(battle, u)) bar(p.x - p.size * 0.14, y + p.size * 0.27, p.size * 0.42, 4, u.hp / maxHpOf(battle, u), '#c6ffb0', '#2fb873');
         },
       });
     });
-    for (const e of battle.enemies) layers.push({ y: e.y, draw: () => drawEnemy(e, now, battle) });
-    layers.sort((a, b) => a.y - b.y).forEach((l) => l.draw());
+    const bosses = battle.enemies.filter((e) => ENEMY_SPECS[e.kind].boss);
+    for (const e of battle.enemies) if (!ENEMY_SPECS[e.kind].boss) layers.push({ y: e.y, draw: () => drawEnemy(e, now, battle) });
+    layers.sort((a, b) => a.y - b.y);
+    // Boss vẽ trên mọi quái thường; chỉ quân ở hàng phía trước Boss mới được vẽ đè lên.
+    const front = Math.max(0, ...bosses.map((e) => e.y));
+    const units = new Set(layers.filter((l) => 'unit' in l && l.y > front && bosses.length));
+    for (const l of layers) if (!units.has(l)) l.draw();
+    for (const e of bosses) drawEnemy(e, now, battle);
+    for (const l of units) l.draw();
 
     for (const p of battle.projectiles) {
       const k = Math.min(1, p.t / p.duration);

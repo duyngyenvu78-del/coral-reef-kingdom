@@ -6,7 +6,7 @@
 import { anemone, brainCoral, contactShadow, CORAL, coralBranch, drawUnit, ellipse, GATE_GEMS, GATE_PEARL, gloss, pearlGate, rng, rock, sparkle, type Ctx, type UnitId, reducedMotion } from './reefArt.ts';
 import { getSave, subscribeSave } from '../storage.ts';
 import { createEmblem } from './splashEmblem.ts';
-import { animateKingdom, paintKingdomBack, restoredOf, BUILDINGS, BUILDING_BOX } from './kingdom.ts';
+import { animateKingdom, paintKingdomBack, paintKingdomFront, restoredOf, BUILDINGS, BUILDING_BOX, FRONT_FROM } from './kingdom.ts';
 import { paintSkinned } from './skins.ts';
 import { getSprite, loadSprites } from './spriteLoader.ts';
 
@@ -208,6 +208,13 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
   const getSkin = () => getSave().equippedUnitSkin;
   /** Đỉnh vương miện cao ~310 đơn vị: co lại cho vừa khoảng trống phía trên chân cổng. */
   const kingdomScale = ({ u, ground }: Layout) => Math.max(0.6, Math.min(1, (ground - stage.y - 6) / (322 * u)));
+  /** Có đài tiền cảnh mà dưới chân cổng quá hẹp (màn thấp): thu cảnh lại để hàng đài không bị thủ lĩnh che. */
+  const sceneLayout = (): Layout => {
+    const full = titleLayout(stage);
+    if (!getKingdom().slice(FRONT_FROM).some(Boolean) || stage.y + stage.h - full.ground >= 140 * full.u) return full;
+    const u = Math.min(full.u, stage.h / 345);
+    return { u, cx: full.cx, ground: stage.y + stage.h - 140 * u };
+  };
   let W = 0, H = 0, dpr = 1, raf = 0, dead = false;
   let stage: Rect = { x: 0, y: 0, w: 1, h: 1 };
   let back: Surface, mid: Surface | null = null;
@@ -272,7 +279,7 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
     canvas.height = Math.round(H * dpr);
     stage = getStage() ?? { x: 0, y: 0, w: W, h: H };
 
-    const layout = titleLayout(stage);
+    const layout = mode === 'title' ? sceneLayout() : titleLayout(stage);
     const horizon = mode === 'title' ? layout.ground - 24 * layout.u : H * 0.8;
     const [b, bctx] = surface(W, H, dpr);
     backdrop(bctx, W, H);
@@ -304,7 +311,7 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
       // bóng tiếp xúc dưới đế từng công trình
       BUILDINGS.forEach((id, i) => {
         const box = BUILDING_BOX[id];
-        if (on[i]) contactShadow(mc, (box.x + 8) * k, (box.y + 3) * k, box.w * k * 0.56, box.w * k * 0.13, 0.6);
+        if (i < FRONT_FROM && on[i]) contactShadow(mc, (box.x + 8) * k, (box.y + 3) * k, box.w * k * 0.56, box.w * k * 0.13, 0.6);
       });
       mc.restore();
       mc.drawImage(far, 0, 0, W, H);
@@ -318,6 +325,11 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
       for (const [, dx, dy, size] of LEADERS) contactShadow(mc, dx + size * 0.14, dy + 5, size * 0.62, size * 0.19, 0.6);
       mc.restore();
       foreground(mc, W, Math.min(H - 56, ground + 112 * u), Math.min(u, 1.2));
+      mc.save();
+      mc.translate(cx, ground);
+      mc.scale(u, u);
+      paintKingdomFront(mc, on, (stage.y + stage.h - ground) / u - 2);
+      mc.restore();
       mid = m;
     }
   }
@@ -415,7 +427,7 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
 
     // 4b + 5. công trình sống động, ánh ngọc và thủ lĩnh
     if (mode === 'title') {
-      const { u, cx, ground } = titleLayout(stage);
+      const { u, cx, ground } = sceneLayout();
       c.save();
       c.translate(cx, ground);
       c.scale(u, u);

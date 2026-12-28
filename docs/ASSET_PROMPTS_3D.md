@@ -427,6 +427,44 @@ a fairytale pearl palace with shell domes and soft aqua windows
 ```
 
 
+Năm đài Chương 6–10 đứng thành hàng nhỏ ở tiền cảnh màn chính. Ánh sáng 40° từ trên-trái, rim light, bóng tiếp xúc mềm, không viền nâu `#492818` (đã có trong prompt chung và negative prompt ở mục 1).
+
+
+**Lò Thủy Nhiệt (Chương 6)** → `ventForge.webp` · 264×336 px · ≤ 45 KB
+
+```
+three warm basalt hydrothermal chimneys with glowing orange vents and rising bubbles on a round pearl-stone plinth with a gold ring
+```
+
+
+**Tháp Băng Pha Lê (Chương 7)** → `iceSpire.webp` · 264×336 px · ≤ 45 KB
+
+```
+a cluster of translucent cyan ice crystal shards, one tall central spire, on a frosted round plinth with a gold ring
+```
+
+
+**Đài Tưởng Niệm Tàu Đắm (Chương 8)** → `wreckMemorial.webp` · 264×336 px · ≤ 45 KB
+
+```
+a bronze-gold ship steering wheel with pearl handles on a short wooden post, mossy teal round plinth
+```
+
+
+**Đèn Sứa Bão Từ (Chương 9)** → `stormBeacon.webp` · 264×336 px · ≤ 45 KB
+
+```
+a glowing purple jellyfish lantern with soft tentacles and two tiny golden lightning bolts, on a violet round plinth
+```
+
+
+**Bảo Tháp Điện Ngọc (Chương 10)** → `jadeShrine.webp` · 264×336 px · ≤ 45 KB
+
+```
+a small two-tier jade pagoda with golden roofs, lit windows and a pearl finial on a round plinth
+```
+
+
 ## 6. Cổng, vật trên bàn, Cá Voi, đạo cụ (nhóm `props`)
 
 Hai cổng là ảnh cả cụm, thay toàn bộ phần thân vẽ bằng code.
@@ -537,7 +575,7 @@ wide key art: the four sea friends (turtle, lobster, octopus, seahorse) standing
 
 ## 8. `public/assets/sprites/manifest.json` mẫu đầy đủ
 
-53 ảnh `units`, 5 `buildings`, 12 `props`. Đường dẫn tính từ `public/assets/sprites/`. **Chỉ khai báo file đã thật sự có**: mỗi dòng trỏ tới file thiếu là một lỗi 404 (game vẫn chạy).
+53 ảnh `units`, 10 `buildings`, 12 `props`. Đường dẫn tính từ `public/assets/sprites/`. **Chỉ khai báo file đã thật sự có**: mỗi dòng trỏ tới file thiếu là một lỗi 404 (game vẫn chạy).
 
 Key được đọc ở: `src/render/spriteLoader.ts` (`unitArt`), `skins.ts`, `battleCanvas.ts`, `kingdom.ts`, `reefArt.ts`, `diorama.ts`, `oceanScene.ts`. File hiện tại trong repo để trống.
 
@@ -604,7 +642,12 @@ Key được đọc ở: `src/render/spriteLoader.ts` (`unitArt`), `skins.ts`, `
     "anemoneGarden": "buildings/anemoneGarden.webp",
     "conchMonument": "buildings/conchMonument.webp",
     "triumphArch": "buildings/triumphArch.webp",
-    "palace": "buildings/palace.webp"
+    "palace": "buildings/palace.webp",
+    "ventForge": "buildings/ventForge.webp",
+    "iceSpire": "buildings/iceSpire.webp",
+    "wreckMemorial": "buildings/wreckMemorial.webp",
+    "stormBeacon": "buildings/stormBeacon.webp",
+    "jadeShrine": "buildings/jadeShrine.webp"
   },
   "props": {
     "pearlGate": "props/pearlGate.webp",

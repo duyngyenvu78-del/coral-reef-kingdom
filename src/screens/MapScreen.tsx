@@ -1,32 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
-import { CHAPTERS, chapterOf, levelById, playableStage, stageOrder, stagesOf } from '../game/reefWaves.ts';
+import { CHAPTERS, chapterOf, playableStage, stageOrder, stagesOf } from '../game/reefWaves.ts';
 import type { Key } from '../i18n/locales/en.ts';
-import type { EnemyKind } from '../game/reefTypes.ts';
 import { endlessUnlocked } from '../game/rewards.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { SCREEN, useBack } from '../ui/back.ts';
 import { FitText } from '../ui/FitText.tsx';
 import { BackIcon, GearIcon, LockIcon, MissionIcon, TempleIcon } from '../ui/icons.tsx';
-import { BUILDING_BOX, BUILDINGS, paintBuilding, restoredOf } from '../render/kingdom.ts';
+import { BUILDINGS, restoredOf } from '../render/kingdom.ts';
 import { DailyMissionsModal, ShopModal, SettingsModal } from '../ui/lazy.tsx';
 import { missionDot, Wallet } from '../ui/Meta.tsx';
-import { contactShadow, ENEMY_PAINTERS } from '../render/reefArt.ts';
-import { Thumb } from '../ui/Thumb.tsx';
+import { BuildingThumb } from '../ui/BuildingThumb.tsx';
+import { KingdomModal } from '../ui/KingdomModal.tsx';
 import { useSave } from '../ui/useSave.ts';
 
 /** Mục cuối của thanh nhảy chương: Vực Thẳm. */
 const ABYSS = CHAPTERS.length + 1;
-/** Chương không có công trình phục hồi thì đầu thẻ hiện chân dung Boss. */
-const portrait = (chapter: number) => {
-  const stages = stagesOf(chapter);
-  const waves = levelById(stages[stages.length - 1])!.waves;
-  return waves[waves.length - 1][0].kind as EnemyKind & keyof typeof ENEMY_PAINTERS;
-};
-
 export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; onPlay: (stage: string) => void; onReplay: () => void }) {
   const { t } = useI18n();
   const save = useSave();
-  const [modal, setModal] = useState<'settings' | 'shop' | 'missions' | null>(null);
+  const [modal, setModal] = useState<'settings' | 'shop' | 'missions' | 'kingdom' | null>(null);
   const restored = restoredOf(save.chapterClearCount, save.stars);
   const built = restored.filter(Boolean).length;
   const current = useRef<HTMLButtonElement>(null);
@@ -65,27 +57,31 @@ export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; on
         <h1 className="screen-title">
           <FitText text={t('map.title')} />
         </h1>
-        <button className="btn icon coral" data-nav="missions" aria-label={t('mission.title')} onClick={() => setModal('missions')}>
-          <MissionIcon />
-          {missionDot(save) && <i className="dot-badge" />}
-        </button>
-        <button className="btn icon glass" aria-label={t('btn.settings')} onClick={() => setModal('settings')}>
-          <GearIcon />
-        </button>
+        <div className="tools">
+          <button className="btn icon coral" data-nav="missions" aria-label={t('mission.title')} onClick={() => setModal('missions')}>
+            <MissionIcon />
+            {missionDot(save) && <i className="dot-badge" />}
+          </button>
+          <button className="btn icon glass" aria-label={t('btn.settings')} onClick={() => setModal('settings')}>
+            <GearIcon />
+          </button>
+        </div>
       </header>
 
       <div className="mapbar">
         <Wallet save={save} onAdd={() => setModal('shop')} />
-        {/* Công trình Vương Quốc đã phục hồi (chỉ chương 1–5 có công trình), không phải tiến độ chương. */}
-        <span className="rebuilt" role="img" aria-label={t('kingdom.restored', { n: built })} title={t('kingdom.restored', { n: built })}>
-          <TempleIcon />
-          <b>
-            {built}/{BUILDINGS.length}
-          </b>
-        </span>
-        <button className="btn icon glass" data-act="here" aria-label={t('map.current')} title={t('map.current')} onClick={() => (setSeen(home), jump(home))}>
-          ◎
-        </button>
+        <div className="mapbar-end">
+          {/* Công trình Vương Quốc đã phục hồi (mỗi chương một), chạm để xem. */}
+          <button className="rebuilt" data-act="kingdom" aria-haspopup="dialog" aria-label={t('kingdom.restored', { n: built })} title={t('kingdom.restored', { n: built })} onClick={() => setModal('kingdom')}>
+            <TempleIcon />
+            <b>
+              {built}/{BUILDINGS.length}
+            </b>
+          </button>
+          <button className="btn icon glass" data-act="here" aria-label={t('map.current')} title={t('map.current')} onClick={() => (setSeen(home), jump(home))}>
+            ◎
+          </button>
+        </div>
       </div>
 
       <nav className="jump">
@@ -118,37 +114,7 @@ export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; on
                   <small>{t('chapter.label', { n: chapter })}</small>
                   <FitText text={t(`chapter.${chapter}` as Key)} />
                 </span>
-                {building ? (
-                  <span className={`landmark ${restored[chapter - 1] ? 'lit' : ''}`} data-landmark={building}>
-                    <Thumb
-                      id={building}
-                      draw={(c, w, h) => {
-                        const box = BUILDING_BOX[building];
-                        const k = Math.min(w / (box.w + 16), h / (box.h + 24));
-                        c.translate(w / 2, h - 8 * k - 1);
-                        c.scale(k, k);
-                        // bệ cát và bóng tiếp xúc như ở màn chính
-                        c.fillStyle = '#d8cf9e';
-                        c.beginPath();
-                        c.ellipse(0, 1, box.w * 0.6, box.w * 0.13, 0, 0, Math.PI * 2);
-                        c.fill();
-                        contactShadow(c, box.w * 0.08, 0, box.w * 0.52, box.w * 0.11, 0.6);
-                        paintBuilding(c, building);
-                      }}
-                    />
-                  </span>
-                ) : (
-                  <span className={`landmark ${save.stars[stages[stages.length - 1]] ? 'lit' : ''}`} data-landmark={portrait(chapter)}>
-                    <Thumb
-                      id={portrait(chapter)}
-                      draw={(c, w, h) => {
-                        c.translate(w / 2, h - 3);
-                        c.scale(w / 124, w / 124);
-                        ENEMY_PAINTERS[portrait(chapter)](c);
-                      }}
-                    />
-                  </span>
-                )}
+                <BuildingThumb id={building} lit={restored[chapter - 1]} />
                 {open ? (
                   <span className="tally">★ {total}/{stages.length * 3}</span>
                 ) : (
@@ -209,6 +175,7 @@ export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; on
         </section>
       </div>
 
+      {modal === 'kingdom' && <KingdomModal restored={restored} onClose={() => setModal(null)} />}
       {modal === 'settings' && <SettingsModal onClose={() => setModal(null)} onReplay={onReplay} />}
       {modal === 'shop' && <ShopModal onClose={() => setModal(null)} />}
       {modal === 'missions' && <DailyMissionsModal onClose={() => setModal(null)} />}

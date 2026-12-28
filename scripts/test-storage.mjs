@@ -137,5 +137,22 @@ await test('10 chương · người chơi mới: thắng 5-5 chưa mở Vực Th
   assert.deepEqual([loaded.abyssUnlocked, loaded.unlockedStage], [true, '10-5']);
 });
 
+const { restoredOf, BUILDINGS } = await import('../src/game/landmarks.ts');
+await test('10 công trình · save cũ đã phục hồi 1–5 giữ nguyên, badge thành 5/10, thắng chương 6 thành 6/10', async () => {
+  const five = { ...v4, version: 5, unlockedStage: '6-1', stars: all5, chapterClearCount: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 } };
+  const s = (await fresh(five)).getSave();
+  keeps(s, five);
+  assert.deepEqual(s.chapterClearCount, five.chapterClearCount);
+  const on = restoredOf(s.chapterClearCount, s.stars);
+  assert.deepEqual([BUILDINGS.length, on], [10, [true, true, true, true, true, false, false, false, false, false]]);
+  assert.equal(restoredOf(s.chapterClearCount, { ...s.stars, '6-5': 1 }).filter(Boolean).length, 6);
+});
+await test('10 công trình · save cũ mới phục hồi 1–2, hoặc đã xong 10 chương: tính đúng ngay', async () => {
+  const two = (await fresh(versions.v3)).getSave();
+  assert.equal(restoredOf(two.chapterClearCount, two.stars).filter(Boolean).length, 2);
+  const done = (await fresh({ version: 5, stars: Object.fromEntries(LEVELS.map((l) => [l.id, 1])) })).getSave();
+  assert.equal(restoredOf(done.chapterClearCount, done.stars).filter(Boolean).length, 10);
+});
+
 console.log(failed ? `\n${failed} FAIL` : '\nTất cả PASS');
 process.exit(failed ? 1 : 0);

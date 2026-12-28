@@ -1,6 +1,10 @@
-/** Thế Giới Phục Hồi: mỗi chương thắng thắp sáng một công trình quanh Cổng Ngọc Trai. Toạ độ theo chân cổng. */
+/** Thế Giới Phục Hồi: mỗi chương thắng thắp sáng một công trình quanh Cổng Ngọc Trai. Toạ độ theo chân cổng.
+ *  Chương 1–5 đứng quanh và sau cổng; chương 6–10 là hàng đài nhỏ ở tiền cảnh. */
 import { anemone, contactShadow, CORAL, ellipse, gloss, pearl, solid, sparkle, type Ctx, type Tone } from './reefArt.ts';
 import { getSprite } from './spriteLoader.ts';
+import { BUILDINGS, type BuildingId } from '../game/landmarks.ts';
+
+export { BUILDINGS, restoredOf, type BuildingId } from '../game/landmarks.ts';
 
 const TAU = Math.PI * 2;
 const STONE: Tone = ['#f4fffc', '#a9dcd6', '#3f7f96'];
@@ -8,20 +12,25 @@ const GOLD: Tone = ['#fff6c4', '#ffc247', '#a85f14'];
 const AMBER: Tone = ['#ffe9b0', '#f7a02c', '#94450e'];
 const ROSE: Tone = ['#ffe4ee', '#f59ab8', '#8d3f7e'];
 
-export const BUILDINGS = ['lighthouse', 'anemoneGarden', 'conchMonument', 'triumphArch', 'palace'] as const;
+/** Công trình từ chỉ số này trở đi đứng ở tiền cảnh. */
+export const FRONT_FROM = 5;
+export const FRONT_SCALE = 0.75;
 
 /** Khung bao (rộng, cao) và chân đặt của từng công trình, dùng cho cảnh và ảnh thu nhỏ. */
-export const BUILDING_BOX: Record<(typeof BUILDINGS)[number], { x: number; y: number; w: number; h: number }> = {
+export const BUILDING_BOX: Record<BuildingId, { x: number; y: number; w: number; h: number }> = {
   lighthouse: { x: -150, y: -58, w: 72, h: 188 },
   anemoneGarden: { x: 0, y: 16, w: 100, h: 56 },
   conchMonument: { x: 152, y: -58, w: 80, h: 168 },
   triumphArch: { x: 0, y: -40, w: 250, h: 196 },
   palace: { x: 0, y: -110, w: 220, h: 162 },
+  ventForge: { x: -148, y: 126, w: 66, h: 84 },
+  iceSpire: { x: -74, y: 134, w: 66, h: 84 },
+  wreckMemorial: { x: 0, y: 138, w: 66, h: 84 },
+  stormBeacon: { x: 74, y: 134, w: 66, h: 84 },
+  jadeShrine: { x: 148, y: 126, w: 66, h: 84 },
 };
 
 type Restored = boolean[];
-export const restoredOf = (chapterClearCount: Record<string, number>, stars: Record<string, number>): Restored =>
-  [1, 2, 3, 4, 5].map((n) => (chapterClearCount[n] ?? 0) > 0 || !!stars[`${n}-5`]);
 
 function glow(c: Ctx, x: number, y: number, r: number, rgb: string, alpha: number) {
   c.save();
@@ -197,10 +206,127 @@ function palace(c: Ctx) {
   for (const [x, y] of [[-20, -203], [0, -211], [20, -203]]) pearl(c, x, y, 3.6);
 }
 
-const STATIC = { lighthouse, conchMonument: conch, triumphArch: arch, palace };
+const BASALT: Tone = ['#d9b49a', '#8a5f58', '#3d3550'];
+const ICE: Tone = ['#ffffff', '#9eeaf4', '#2f86b0'];
+const JADE: Tone = ['#e4ffe9', '#4fcf9a', '#14705f'];
+const PLUM: Tone = ['#ffd6fa', '#c163d8', '#522184'];
+
+/** Bệ tròn chung của năm đài Chương 6–10. */
+function plinth(c: Ctx, tone: Tone) {
+  contactShadow(c, 6, 2, 38, 10, 0.45);
+  column(c, 0, -2, 56, 50, 9, tone);
+  column(c, 0, -11, 42, 38, 5, GOLD);
+}
+
+/** Lò Thủy Nhiệt: ba ống khói bazan phun ánh lửa và bọt. */
+function ventForge(c: Ctx) {
+  plinth(c, STONE);
+  for (const [x, w, h] of [[-15, 17, 32], [15, 19, 40], [0, 24, 54]]) {
+    column(c, x, -15, w, w * 0.62, h, BASALT);
+    glow(c, x, -15 - h, w, '255,150,50', 0.85);
+    solid(c, ellipse(x, -15 - h, w * 0.34, w * 0.14), ['#fff6c0', '#ff9a3c', '#c2401f'], [x - w * 0.34, -15 - h - w * 0.14, w * 0.68, w * 0.28], 0);
+  }
+  for (const [x, y, r] of [[3, -76, 4], [-4, -82, 2.5], [17, -64, 3], [-14, -56, 2.5]]) pearl(c, x, y, r);
+}
+
+function shard(c: Ctx, x: number, y: number, w: number, h: number, lean: number) {
+  solid(c, (k) => {
+    k.beginPath();
+    k.moveTo(x - w / 2, y);
+    k.lineTo(x - w * 0.42 + lean * 0.7, y - h * 0.72);
+    k.lineTo(x + lean, y - h);
+    k.lineTo(x + w * 0.45 + lean * 0.7, y - h * 0.68);
+    k.lineTo(x + w / 2, y);
+    k.quadraticCurveTo(x, y + w * 0.2, x - w / 2, y);
+  }, ICE, [x - w, y - h, w * 2, h], 2);
+  gloss(c, x - w * 0.16 + lean * 0.4, y - h * 0.55, w * 0.1, h * 0.22, 0);
+}
+
+/** Tháp Băng Pha Lê. */
+function iceSpire(c: Ctx) {
+  plinth(c, ['#ffffff', '#c4eef2', '#4a8fae']);
+  glow(c, 0, -48, 40, '170,245,255', 0.65);
+  shard(c, -14, -15, 17, 38, -8);
+  shard(c, 14, -15, 16, 44, 8);
+  shard(c, 0, -15, 24, 66, 0);
+  shard(c, -5, -13, 12, 22, -4);
+  sparkle(c, 2, -79, 7, 0.95);
+}
+
+/** Đài Tưởng Niệm Tàu Đắm: bánh lái đồng trên mỏ neo. */
+function wreckMemorial(c: Ctx) {
+  plinth(c, ['#dcebd2', '#7fa993', '#2c4a40']);
+  column(c, 0, -15, 14, 10, 24, ['#f0c9a0', '#a9704a', '#54321f']);
+  glow(c, 0, -52, 36, '150,255,215', 0.5);
+  c.lineCap = 'round';
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU;
+    c.strokeStyle = Math.sin(a) + Math.cos(a) < 0 ? '#ffe6a0' : '#c98a2c';
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(0, -52);
+    c.lineTo(Math.cos(a) * 26, -52 + Math.sin(a) * 26);
+    c.stroke();
+    pearl(c, Math.cos(a) * 26, -52 + Math.sin(a) * 26, 2.6);
+  }
+  const rim = c.createLinearGradient(-20, -72, 20, -32);
+  rim.addColorStop(0, GOLD[0]);
+  rim.addColorStop(0.5, GOLD[1]);
+  rim.addColorStop(1, GOLD[2]);
+  c.strokeStyle = rim;
+  c.lineWidth = 7;
+  c.beginPath();
+  c.arc(0, -52, 18, 0, TAU);
+  c.stroke();
+  solid(c, ellipse(0, -52, 7, 7), JADE, [-7, -59, 14, 14], 1.5);
+}
+
+/** Đèn Sứa Bão Từ. */
+function stormBeacon(c: Ctx) {
+  plinth(c, ['#efe0ff', '#a892d8', '#43307a']);
+  column(c, 0, -15, 16, 10, 24, PLUM);
+  glow(c, 0, -56, 42, '255,140,250', 0.7);
+  c.lineCap = 'round';
+  c.strokeStyle = '#ffd0fa';
+  c.lineWidth = 3;
+  for (const x of [-15, -5, 5, 15]) {
+    c.beginPath();
+    c.moveTo(x, -50);
+    c.quadraticCurveTo(x * 1.5, -40, x * 1.1, -31);
+    c.stroke();
+  }
+  dome(c, 0, -50, 22, PLUM);
+  window_(c, 0, -52, 7);
+  c.strokeStyle = '#fff6a8';
+  c.lineWidth = 2.2;
+  for (const side of [-1, 1]) {
+    c.beginPath();
+    c.moveTo(side * 24, -76);
+    c.lineTo(side * 29, -66);
+    c.lineTo(side * 24, -64);
+    c.lineTo(side * 30, -52);
+    c.stroke();
+  }
+}
+
+/** Bảo Tháp Điện Ngọc: hai tầng ngọc bích, mái vàng. */
+function jadeShrine(c: Ctx) {
+  plinth(c, ['#eafff4', '#8fc7bd', '#356d80']);
+  glow(c, 0, -46, 42, '150,255,200', 0.45);
+  column(c, 0, -15, 32, 28, 20, JADE);
+  window_(c, 0, -19, 7);
+  column(c, 0, -35, 48, 36, 6, GOLD);
+  column(c, 0, -41, 22, 20, 15, JADE);
+  window_(c, 0, -43, 5);
+  column(c, 0, -56, 36, 24, 5, GOLD);
+  dome(c, 0, -61, 12, ['#fff0c8', '#ffc247', '#a85f14']);
+  pearl(c, 0, -82, 4.5);
+}
+
+const STATIC = { lighthouse, conchMonument: conch, triumphArch: arch, palace, ventForge, iceSpire, wreckMemorial, stormBeacon, jadeShrine };
 
 /** Vẽ một công trình với chân tại (0,0); ưu tiên WebP nếu manifest.json có khai. */
-export function paintBuilding(c: Ctx, id: (typeof BUILDINGS)[number], t = 0) {
+export function paintBuilding(c: Ctx, id: BuildingId, t = 0) {
   const sprite = getSprite('buildings', id);
   const box = BUILDING_BOX[id];
   if (sprite) c.drawImage(sprite, -box.w / 2, -box.h, box.w, box.h);
@@ -220,6 +346,34 @@ export function paintKingdomBack(c: Ctx, on: Restored) {
     paintBuilding(c, id);
     c.restore();
   }
+}
+
+/** Vẽ ảnh thu nhỏ (thẻ chương, bảng xem nhanh): bệ cát và bóng tiếp xúc như ở màn chính. */
+export function paintBuildingThumb(c: Ctx, id: BuildingId, w: number, h: number) {
+  const box = BUILDING_BOX[id];
+  const k = Math.min(w / (box.w + 16), h / (box.h + 24));
+  c.translate(w / 2, h - 8 * k - 1);
+  c.scale(k, k);
+  c.fillStyle = '#d8cf9e';
+  c.beginPath();
+  c.ellipse(0, 1, box.w * 0.6, box.w * 0.13, 0, 0, TAU);
+  c.fill();
+  contactShadow(c, box.w * 0.08, 0, box.w * 0.52, box.w * 0.11, 0.6);
+  paintBuilding(c, id);
+}
+
+/** Hàng đài Chương 6–10 ở tiền cảnh. `floor` là mép dưới khung cảnh (đơn vị so với chân cổng): màn thấp thì cả hàng được nâng lên. */
+export function paintKingdomFront(c: Ctx, on: Restored, floor: number) {
+  const lift = Math.max(0, Math.max(...BUILDINGS.slice(FRONT_FROM).map((id) => BUILDING_BOX[id].y)) - floor);
+  BUILDINGS.forEach((id, i) => {
+    if (i < FRONT_FROM || !on[i]) return;
+    const { x, y } = BUILDING_BOX[id];
+    c.save();
+    c.translate(x, y - lift);
+    c.scale(FRONT_SCALE, FRONT_SCALE);
+    paintBuilding(c, id);
+    c.restore();
+  });
 }
 
 /** Phần chuyển động phía trước cổng: chùm đèn, đèn lồng, vườn hải quỳ, đàn cá vàng, cực quang. */

@@ -13,7 +13,7 @@ export function Thumb({ id, draw, className = '' }: { id: string; draw: (c: Canv
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       if (!w || !h) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       const c = canvas.getContext('2d')!;

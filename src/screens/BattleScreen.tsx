@@ -615,122 +615,124 @@ export function BattleScreen({ stage, resume, onPlay, onMap }: { stage: string; 
         )}
       </div>
 
-      {items.length > 0 && (
-        <div className="items" role="toolbar" aria-label={t('item.bar')}>
-          {items.map((item) => (
-            <button
-              key={item}
-              className={`item ${armed === item ? 'armed' : ''}`}
-              data-item={item}
-              aria-pressed={armed === item}
-              aria-label={`${t(`item.${item}.name`)} ×${save.consumables[item]}`}
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId);
-                setAiming(false);
-                ui.current.aim = null;
-                select(null);
-                setArmed(armed === item ? null : item);
-              }}
-              onPointerMove={(e) => {
-                // Kéo thẳng từ nút vào ô hoặc sân.
-                if (e.buttons && !over(e.currentTarget, e) && item === 'hammer') ui.current.aim = point(e);
-              }}
-              onPointerUp={(e) => {
-                ui.current.aim = null;
-                if (!over(e.currentTarget, e) && over(area.current, e)) useOn(item, point(e));
-              }}
-            >
-              <Thumb id={item} draw={(c, w, h) => paintItem(c, item, w / 2, h / 2 + 1, h * 0.95)} />
-              <b>{save.consumables[item]}</b>
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="controls">
-        <button
-          ref={summonBtn}
-          key={shake?.what === 'full' || shake?.what === 'poor' ? shake.id : 'summon'}
-          className={`btn ctl teal summon ${shake ? 'nope' : ''} ${hud.pearls < hud.cost ? 'dim' : ''}`}
-          onClick={() => summon(b)}
-        >
-          <SummonIcon />
-          <FitText text={t('battle.summon')} />
-          <span className="price">
-            <PearlIcon />
-            {hud.cost}
-          </span>
-        </button>
-
-        <div className="staff">
-          <div className="tabs" role="tablist" aria-label={t('staff.name')}>
-            {(['vortex', 'shield'] as const).map((id) => (
-              <button key={id} role="tab" aria-selected={skill === id} aria-label={t(`staff.${id}`)} className={`tab ${skill === id ? 'on' : ''}`} onClick={() => setSkill(id)}>
-                {id === 'vortex' ? <VortexIcon /> : <ShieldIcon />}
+      <div className="dock">
+        {items.length > 0 && (
+          <div className="items" role="toolbar" aria-label={t('item.bar')}>
+            {items.map((item) => (
+              <button
+                key={item}
+                className={`item ${armed === item ? 'armed' : ''}`}
+                data-item={item}
+                aria-pressed={armed === item}
+                aria-label={`${t(`item.${item}.name`)} ×${save.consumables[item]}`}
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  setAiming(false);
+                  ui.current.aim = null;
+                  select(null);
+                  setArmed(armed === item ? null : item);
+                }}
+                onPointerMove={(e) => {
+                  // Kéo thẳng từ nút vào ô hoặc sân.
+                  if (e.buttons && !over(e.currentTarget, e) && item === 'hammer') ui.current.aim = point(e);
+                }}
+                onPointerUp={(e) => {
+                  ui.current.aim = null;
+                  if (!over(e.currentTarget, e) && over(area.current, e)) useOn(item, point(e));
+                }}
+              >
+                <Thumb id={item} draw={(c, w, h) => paintItem(c, item, w / 2, h / 2 + 1, h * 0.95)} />
+                <b>{save.consumables[item]}</b>
               </button>
             ))}
           </div>
-          <button
-            className={`btn ctl violet charge ${charged ? 'ready' : ''} ${aiming ? 'aiming' : ''}`}
-            style={{ '--charge': `${hud.charge}%` } as React.CSSProperties}
-            aria-label={`${t('staff.name')} ${hud.charge}%`}
-            onPointerDown={(e) => {
-              if (!charged) return;
-              setAiming(!aiming);
-              ui.current.aim = null;
-              e.currentTarget.setPointerCapture(e.pointerId);
-            }}
-            onPointerMove={(e) => {
-              // Kéo thẳng từ nút lên chiến trường.
-              if (charged && e.buttons && !over(e.currentTarget, e)) {
-                setAiming(true);
-                ui.current.aim = point(e);
-              }
-            }}
-            onPointerUp={(e) => {
-              if (charged && !over(e.currentTarget, e) && over(area.current, e)) cast(point(e));
-            }}
-          >
-            <span className="ring">{skill === 'vortex' ? <VortexIcon /> : <ShieldIcon />}</span>
-            <FitText text={charged ? t(`staff.${skill}`) : `${hud.charge}%`} />
-          </button>
-        </div>
-
-        {fighting ? (
-          <button className="btn ctl gold speed" aria-label={t('battle.speed')} onClick={() => setSpeed(speed === 1 ? 2 : 1)}>
-            <span className={speed === 1 ? 'on' : ''}>×1</span>
-            <span className={speed === 2 ? 'on' : ''}>×2</span>
-          </button>
-        ) : (
-          <button
-            ref={launchBtn}
-            className="btn ctl coral"
-            disabled={hud.phase !== 'prep'}
-            onClick={() => {
-              if (ftue) finishFtue();
-              startWave(b);
-            }}
-          >
-            <LaunchIcon />
-            <FitText text={t('battle.launch')} />
-          </button>
         )}
 
-        <button
-          ref={recover}
-          className={`btn ctl pale recover ${sellPrice !== null ? 'armed' : ''} ${shake?.what === 'full' ? 'nope' : ''}`}
-          onClick={() => {
-            if (selling !== null && sell(b, selling)) select(null);
-          }}
-        >
-          <RecoverIcon />
-          <FitText text={t('battle.recover')} />
-          {sellPrice !== null && (
+        <div className="tabs" role="tablist" aria-label={t('staff.name')}>
+          {(['vortex', 'shield'] as const).map((id) => (
+            <button key={id} role="tab" aria-selected={skill === id} aria-label={t(`staff.${id}`)} className={`tab ${skill === id ? 'on' : ''}`} onClick={() => setSkill(id)}>
+              {id === 'vortex' ? <VortexIcon /> : <ShieldIcon />}
+            </button>
+          ))}
+        </div>
+        <div className="controls">
+          <button
+            ref={summonBtn}
+            key={shake?.what === 'full' || shake?.what === 'poor' ? shake.id : 'summon'}
+            className={`btn ctl teal summon ${shake ? 'nope' : ''} ${hud.pearls < hud.cost ? 'dim' : ''}`}
+            onClick={() => summon(b)}
+          >
+            <SummonIcon />
+            <FitText text={t('battle.summon')} />
             <span className="price">
-              <PearlIcon />+{sellPrice}
+              <PearlIcon />
+              {hud.cost}
             </span>
+          </button>
+
+          <div className="staff">
+            <button
+              className={`btn ctl violet charge ${charged ? 'ready' : ''} ${aiming ? 'aiming' : ''}`}
+              style={{ '--charge': `${hud.charge}%` } as React.CSSProperties}
+              aria-label={`${t('staff.name')} ${hud.charge}%`}
+              onPointerDown={(e) => {
+                if (!charged) return;
+                setAiming(!aiming);
+                ui.current.aim = null;
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              onPointerMove={(e) => {
+                // Kéo thẳng từ nút lên chiến trường.
+                if (charged && e.buttons && !over(e.currentTarget, e)) {
+                  setAiming(true);
+                  ui.current.aim = point(e);
+                }
+              }}
+              onPointerUp={(e) => {
+                if (charged && !over(e.currentTarget, e) && over(area.current, e)) cast(point(e));
+              }}
+            >
+              <span className="ring">{skill === 'vortex' ? <VortexIcon /> : <ShieldIcon />}</span>
+              <FitText text={charged ? t(`staff.${skill}`) : `${hud.charge}%`} />
+            </button>
+          </div>
+
+          {fighting ? (
+            <button className="btn ctl gold speed" aria-label={t('battle.speed')} onClick={() => setSpeed(speed === 1 ? 2 : 1)}>
+              <span className={speed === 1 ? 'on' : ''}>×1</span>
+              <span className={speed === 2 ? 'on' : ''}>×2</span>
+            </button>
+          ) : (
+            <button
+              ref={launchBtn}
+              className="btn ctl coral"
+              disabled={hud.phase !== 'prep'}
+              onClick={() => {
+                if (ftue) finishFtue();
+                startWave(b);
+              }}
+            >
+              <LaunchIcon />
+              <FitText text={t('battle.launch')} />
+            </button>
           )}
-        </button>
+
+          <button
+            ref={recover}
+            className={`btn ctl pale recover ${sellPrice !== null ? 'armed' : ''} ${shake?.what === 'full' ? 'nope' : ''}`}
+            onClick={() => {
+              if (selling !== null && sell(b, selling)) select(null);
+            }}
+          >
+            <RecoverIcon />
+            <FitText text={t('battle.recover')} />
+            {sellPrice !== null && (
+              <span className="price">
+                <PearlIcon />+{sellPrice}
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
       {hand && (

@@ -63,8 +63,10 @@ export function ArmyModal({ onClose }: { onClose: () => void }) {
                 <FitText text={t(`unit.${kind}`)} />
               </h3>
               <p className="role">
-                <TagIcon tag={ROLE[kind]} />
-                <span>{t(`army.${kind}`)}</span>
+                <span>
+                  <TagIcon tag={ROLE[kind]} />
+                  {t(`army.${kind}`)}
+                </span>
               </p>
               <dl className="stats">
                 <div>

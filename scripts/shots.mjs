@@ -181,7 +181,7 @@ await run(OUT, async ({ base, send, evaluate, waitFor, tap, click, shot, step, r
   const battleLayout = async () => {
     await layout();
     const bad = await evaluate(`(()=>{const out=[];const f=document.querySelector('.frame').getBoundingClientRect();
-      const boxes=[...document.querySelectorAll('.hud-top>*,.controls .btn,.controls .tab')].map(e=>[e.className,e.getBoundingClientRect()]);
+      const boxes=[...document.querySelectorAll('.hud-top>*,.dock .btn,.dock .tab')].map(e=>[e.className,e.getBoundingClientRect()]);
       for(const [n,b] of boxes)if(b.left<f.left-1||b.right>f.right+1||b.bottom>f.bottom+1||b.top<f.top-1)out.push('lọt khung '+n);
       for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i][1],b=boxes[j][1];
         if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)out.push('đè nhau '+boxes[i][0]+' / '+boxes[j][0])}

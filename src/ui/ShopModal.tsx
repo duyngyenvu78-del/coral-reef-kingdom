@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { adsLeft, rewarded } from '../ads/ads.ts';
 import { sfx } from '../audio/audio.ts';
 import { buyItem, buySkin, equip, equippedKey, exchange, grantPremium, openChest, owns, premiumOwned, watchSkin, affordableSkins, type Loot } from '../game/economy.ts';
@@ -139,6 +139,15 @@ export function ShopModal({ tab: start = 'gear', onClose }: { tab?: ShopTab; onC
       );
     });
 
+  // Còn tab nằm ngoài mép phải thì làm mờ mép đó để gợi ý vuốt.
+  const nav = useRef<HTMLElement>(null);
+  const [more, setMore] = useState(false);
+  const checkMore = () => {
+    const el = nav.current;
+    if (el) setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+  useLayoutEffect(checkMore);
+
   const gifts = [
     { placement: 'shopPearls', currency: 'pearls', amount: FREE_PEARLS, name: 'shop.pearlBag' },
     { placement: 'shopShells', currency: 'shells', amount: FREE_SHELLS, name: 'shop.shellBag' },
@@ -152,7 +161,7 @@ export function ShopModal({ tab: start = 'gear', onClose }: { tab?: ShopTab; onC
       title={t('shop.title')}
       onClose={onClose}
       tabs={
-        <nav className="shop-tabs" role="tablist">
+        <nav className={`shop-tabs ${more ? 'more' : ''}`} role="tablist" ref={nav} onScroll={checkMore}>
           {TABS.map((id) => (
             <button key={id} role="tab" aria-selected={tab === id} data-tab={id} className={`shop-tab ${tab === id ? 'on' : ''} ${id === 'packs' ? 'gold' : ''}`} onClick={(e) => (setTab(id), e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' }))}>
               {t(`shop.tab.${id}`)}
@@ -279,7 +288,7 @@ export function ShopModal({ tab: start = 'gear', onClose }: { tab?: ShopTab; onC
                 {t('settings.cancel')}
               </button>
               <button
-                className="btn gold"
+                className="btn gold unlock"
                 data-act="yes"
                 onClick={() => {
                   trade((s) => grantPremium(s, asking.id));

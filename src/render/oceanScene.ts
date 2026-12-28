@@ -8,7 +8,7 @@ import {
   GATE_GEMS, GATE_PEARL, gloss, pearl, pearlGate, rng, rock, solid, sparkle, type Ctx, type UnitId,
 } from './reefArt.ts';
 import { getSave, subscribeSave } from '../storage.ts';
-import { animateKingdom, paintKingdomBack, restoredOf } from './kingdom.ts';
+import { animateKingdom, paintKingdomBack, restoredOf, BUILDINGS, BUILDING_BOX } from './kingdom.ts';
 import { paintSkinned } from './skins.ts';
 import { getSprite, loadSprites } from './spriteLoader.ts';
 
@@ -249,29 +249,72 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
     backdrop(bctx, W, H);
     farReef(bctx, W, H, horizon);
     sandFloor(bctx, W, H, horizon + (mode === 'title' ? 0 : 20));
+    if (mode === 'title') sandPerspective(bctx, horizon);
     back = b;
 
     mid = null;
     if (mode === 'title') {
       const [m, mc] = surface(W, H, dpr);
       const { u, cx, ground } = layout;
+      // Công trình chương nằm sau cổng; thu nhỏ nếu vùng trống thấp để đỉnh không chui lên logo.
+      const on = getKingdom();
+      const k = kingdomScale(layout);
+      const [far, fc] = surface(W, H, dpr);
+      fc.translate(cx, ground);
+      fc.scale(u * k, u * k);
+      paintKingdomBack(fc, on);
+      // Lùi công trình ra sau: phủ màu nước để bớt chói pastel và tách lớp với Cổng.
+      fc.setTransform(1, 0, 0, 1, 0, 0);
+      fc.globalCompositeOperation = 'source-atop';
+      fc.fillStyle = 'rgba(16,104,146,.24)';
+      fc.fillRect(0, 0, far.width, far.height);
       mc.save();
       mc.translate(cx, ground);
       mc.scale(u, u);
-      // Công trình chương nằm sau cổng; thu nhỏ nếu vùng trống thấp để đỉnh không chui lên logo.
-      const on = getKingdom();
-      mc.save();
-      const k = kingdomScale(layout);
-      mc.scale(k, k);
-      paintKingdomBack(mc, on);
+      // bóng tiếp xúc dưới đế từng công trình
+      BUILDINGS.forEach((id, i) => {
+        const box = BUILDING_BOX[id];
+        if (on[i]) contactShadow(mc, (box.x + 8) * k, (box.y + 3) * k, box.w * k * 0.56, box.w * k * 0.13, 0.6);
+      });
       mc.restore();
+      mc.drawImage(far, 0, 0, W, H);
+      mc.save();
+      mc.translate(cx, ground);
+      mc.scale(u, u);
+      contactShadow(mc, 10, 8, 170, 30, 0.55);
       rock(mc, -172, -40, 54, 30);
       rock(mc, 174, -34, 50, 28);
       pearlGate(mc);
+      for (const [, dx, dy, size] of LEADERS) contactShadow(mc, dx + size * 0.14, dy + 5, size * 0.62, size * 0.19, 0.6);
       mc.restore();
       foreground(mc, W, Math.min(H - 56, ground + 112 * u), Math.min(u, 1.2));
       mid = m;
     }
+  }
+
+  /** Gợn cát theo phối cảnh: càng gần chân trời càng khít, mảnh và ngắn. */
+  function sandPerspective(k: CanvasRenderingContext2D, horizon: number) {
+    const next = rng(29);
+    k.save();
+    k.lineCap = 'round';
+    for (let row = 1; row <= 13; row++) {
+      const depth = (row / 13) ** 1.8;
+      const y = horizon + 22 + (H - horizon - 22) * depth;
+      const s = 0.25 + 0.75 * depth;
+      for (let x = next() * 60 * s - 30; x < W + 30; x += 90 * s * (0.8 + next() * 0.7)) {
+        const len = 62 * s * (0.6 + next() * 0.7);
+        const tilt = ((x - W / 2) / W) * len * 0.45;
+        for (const [dy, color, width] of [[3 * s, 'rgba(60,96,80,.3)', 4], [0, 'rgba(255,253,225,.7)', 2.6]] as const) {
+          k.strokeStyle = color;
+          k.lineWidth = width * s;
+          k.beginPath();
+          k.moveTo(x, y + dy);
+          k.quadraticCurveTo(x + len / 2, y + dy + len * 0.14, x + len, y + dy + tilt);
+          k.stroke();
+        }
+      }
+    }
+    k.restore();
   }
 
   function fish(x: number, y: number, s: number, dir: number, wag: number) {

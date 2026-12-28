@@ -1,6 +1,7 @@
 /** Skin mua trong Shop: màu thềm 5×4, áo giáp/phụ kiện cho quân và hiệu ứng ghép. */
 import type { BoardSkin, FxSkin, ItemId, UnitSkin } from '../game/shopCatalog.ts';
-import { contactShadow, ellipse, gloss, paintUnit, pearl, pedestal, rng, solid, sparkle, tierBack, tierFront, type Ctx, type Tone, type UnitId } from './reefArt.ts';
+import { contactShadow, ellipse, gloss, paintUnit, pearl, pedestal, PEARL_BASE, rng, solid, sparkle, tierBack, tierFront, UNIT_TOP, type Ctx, type Tone, type UnitBase, type UnitId } from './reefArt.ts';
+import { paintTerrace } from './diorama.ts';
 import { getSprite } from './spriteLoader.ts';
 
 const TAU = Math.PI * 2;
@@ -12,17 +13,26 @@ export interface BoardTheme {
   /** [sáng, tối] cho ô chẵn và ô lẻ. */
   even: [string, string];
   odd: [string, string];
-  line: string;
+  /** Rim-light trong lòng ô. */
+  rim: string;
+  /** Màu đèn hắt trong khe đá (r,g,b). */
+  glow: string;
+  moss?: Tone;
+  /** Đế quân ăn tông bàn. */
+  base: UnitBase;
   motif?: 'pearl' | 'kelp' | 'ice' | 'neon' | 'gold';
 }
 
+const MOSS: Tone = ['#d8ffa8', '#58a94e', '#1f5a34'];
+
 export const BOARDS: Record<BoardSkin, BoardTheme> = {
-  sunrise: { top: ['#ffdcd4', '#f29ab4', '#a9528f'], side: ['#c5608c', '#e88aa4', '#6a2a68'], recess: '#7b3f78', even: ['#d9f7ea', '#a3d8c4'], odd: ['#c3eee8', '#84c4c4'], line: 'rgba(255,255,255,.55)' },
-  pearlBay: { top: ['#ffffff', '#e6dcf6', '#8f86c4'], side: ['#9d92cc', '#cfc6ea', '#574c8c'], recess: '#7a6fb0', even: ['#fffdf6', '#eadfee'], odd: ['#f0f7ff', '#cbd9f0'], line: 'rgba(255,255,255,.8)', motif: 'pearl' },
-  kelp: { top: ['#d9ffd0', '#4fbf86', '#17684f'], side: ['#2c8a62', '#55c08a', '#0f4636'], recess: '#14523f', even: ['#c9f7c4', '#72c98a'], odd: ['#a8ecc0', '#4fae7e'], line: 'rgba(230,255,220,.5)', motif: 'kelp' },
-  crystalIce: { top: ['#ffffff', '#a8e4ff', '#3f7fc4'], side: ['#4f98d4', '#8fd0f4', '#24508f'], recess: '#3a6fae', even: ['#f2fdff', '#bfe8fb'], odd: ['#dcf4ff', '#94cdf0'], line: 'rgba(255,255,255,.9)', motif: 'ice' },
-  neon: { top: ['#6a4fc0', '#2b1b6e', '#120a38'], side: ['#1c1150', '#45268f', '#0a0522'], recess: '#0b0626', even: ['#342476', '#1a1048'], odd: ['#22307a', '#101848'], line: 'rgba(120,240,255,.95)', motif: 'neon' },
-  goldCity: { top: ['#fff6c4', '#f0b840', '#8a5410'], side: ['#b47a1c', '#e8b443', '#5f3608'], recess: '#7a4c10', even: ['#fff7da', '#eccf88'], odd: ['#f8e8b4', '#d6ac58'], line: 'rgba(255,250,200,.9)', motif: 'gold' },
+  // Đá san hô vôi ấm, lòng ô ngọc tự nhiên.
+  sunrise: { top: ['#fff3d6', '#dcbd90', '#96725c'], side: ['#b08e6c', '#d0b088', '#54403a'], recess: '#564238', even: ['#b9d3c0', '#7fa393'], odd: ['#a6c4b6', '#6c9086'], rim: 'rgba(200,255,235,.75)', glow: '90,240,215', moss: MOSS, base: PEARL_BASE },
+  pearlBay: { top: ['#ffffff', '#d9d2ea', '#837aa8'], side: ['#8a82b4', '#bdb4da', '#443d6c'], recess: '#4f4876', even: ['#eae4f4', '#b3a9d0'], odd: ['#dbe4f6', '#9daacd'], rim: 'rgba(255,255,255,.9)', glow: '200,220,255', base: { top: ['#ffffff', '#eee4f6', '#a99cc8'], side: ['#cfc2e4', '#f4ecfa', '#665a8e'], ring: 'rgba(255,255,255,.9)' }, motif: 'pearl' },
+  kelp: { top: ['#cdf2bc', '#57a878', '#1f5c48'], side: ['#2f7a5a', '#4ea878', '#0c3a30'], recess: '#10362c', even: ['#86bf8c', '#427a5e'], odd: ['#6fae84', '#336852'], rim: 'rgba(190,255,190,.7)', glow: '140,255,160', moss: MOSS, base: { top: ['#f4ffe6', '#b9dea0', '#4f8450'], side: ['#6fa66a', '#a8d494', '#1f4c34'], ring: 'rgba(230,255,200,.9)' }, motif: 'kelp' },
+  crystalIce: { top: ['#ffffff', '#a2d6f4', '#3a6cab'], side: ['#4c8cc4', '#8cc8ec', '#1d3f74'], recess: '#22486e', even: ['#c4e8f8', '#74b0d8'], odd: ['#aedcf4', '#5c96c4'], rim: 'rgba(255,255,255,.95)', glow: '140,220,255', base: { top: ['#ffffff', '#cdeeff', '#6aa8d8'], side: ['#8ecaf0', '#d6f2ff', '#2f66a0'], ring: 'rgba(255,255,255,.95)' }, motif: 'ice' },
+  neon: { top: ['#4c3c92', '#2a1c62', '#100a30'], side: ['#1e1452', '#33227a', '#07041c'], recess: '#080520', even: ['#241a58', '#130d36'], odd: ['#18205a', '#0c1238'], rim: 'rgba(120,230,255,.6)', glow: '255,90,210', base: { top: ['#5a4aa8', '#261a5c', '#0e0830'], side: ['#1a1148', '#35267e', '#06031a'], ring: '#62f2ff', glow: true }, motif: 'neon' },
+  goldCity: { top: ['#fff4bc', '#dca53a', '#784808'], side: ['#9c6a16', '#d8a638', '#4e2c06'], recess: '#543408', even: ['#f0dc9e', '#bc9848'], odd: ['#e4cc86', '#a88236'], rim: 'rgba(255,250,200,.85)', glow: '255,205,80', base: { top: ['#fffbe0', '#f4cf68', '#9a6410'], side: ['#c08a20', '#ffe290', '#6a4006'], ring: 'rgba(255,255,220,.95)' }, motif: 'gold' },
 };
 
 /** Trang trí viền thềm theo chủ đề, đặt tại các điểm trên vành. `s` = cỡ một ô. */
@@ -54,54 +64,17 @@ export function rimDecor(c: Ctx, skin: BoardSkin, points: [number, number][], s:
   });
 }
 
-/** Ảnh thu nhỏ một thềm 5×4 cho Shop. */
+/** Ảnh thu nhỏ một bệ đá 5×4 cho Shop: cùng hàm vẽ với trong trận. */
 export function boardThumb(c: Ctx, w: number, h: number, skin: BoardSkin) {
-  const t = BOARDS[skin];
-  const s = Math.min((w - 16) / 5.3, (h - 20) / 4);
-  const x0 = (w - s * 5) / 2;
-  const y0 = (h - s * 4 * 0.86) / 2 - 2;
-  const slab = (dy: number, tone: Tone) => {
-    const g = c.createLinearGradient(x0, y0, x0 + s * 5, y0 + s * 4);
-    tone.forEach((color, i) => g.addColorStop(i / 2, color));
-    c.fillStyle = g;
-    c.beginPath();
-    c.roundRect(x0 - s * 0.14, y0 - s * 0.14 + dy, s * 5.28, s * 3.72, s * 0.35);
-    c.fill();
-  };
-  slab(s * 0.24, t.side);
-  slab(0, t.top);
-  for (let i = 0; i < 20; i++) {
-    const col = i % 5;
-    const row = Math.floor(i / 5);
-    const x = x0 + col * s + s * 0.05;
-    const y = y0 + row * s * 0.86 + s * 0.04;
-    c.fillStyle = t.recess;
-    c.beginPath();
-    c.roundRect(x, y, s * 0.9, s * 0.78, s * 0.16);
-    c.fill();
-    const g = c.createLinearGradient(x, y, x + s, y + s);
-    const pair = (row + col) % 2 === 0 ? t.even : t.odd;
-    g.addColorStop(0, pair[0]);
-    g.addColorStop(1, pair[1]);
-    c.fillStyle = g;
-    c.beginPath();
-    c.roundRect(x + s * 0.05, y + s * 0.07, s * 0.85, s * 0.71, s * 0.14);
-    c.fill();
-    if (t.motif === 'neon') {
-      c.strokeStyle = i % 2 ? 'rgba(255,90,200,.9)' : 'rgba(80,235,255,.9)';
-      c.lineWidth = 1.3;
-      c.stroke();
-    }
-  }
-  const rim: [number, number][] = [];
-  for (let i = 0; i <= 4; i++) rim.push([x0 + (i * s * 5) / 4, y0 - s * 0.08], [x0 + (i * s * 5) / 4, y0 + s * 3.5]);
-  rimDecor(c, skin, rim, s * 1.15);
+  const cell = Math.min((w - 10) / 5.45, (h - 8) / 4.2);
+  const rowH = cell * 0.78;
+  const depth = cell * 0.5;
+  const top = (h - rowH * 4.26 - depth) / 2 + rowH * 0.13;
+  const project = (x: number, y: number): [number, number] => [w / 2 + (x - 2.5) * cell * (0.86 + 0.035 * y), top + y * rowH];
+  paintTerrace(c, skin, { project, cell, depth, rowH });
 }
 
 // ── Skin chiến binh ──
-/** Đỉnh đầu từng quân trong hộp 100×100. */
-const TOP: Record<UnitId, number> = { turtle: -74, lobster: -66, octopus: -80, seahorse: -88 };
-
 const TINTS: Partial<Record<UnitSkin, [number, string][]>> = {
   amber: [[0, 'rgba(255,238,150,.62)'], [0.5, 'rgba(255,150,20,.5)'], [1, 'rgba(150,60,0,.45)']],
   quartz: [[0, 'rgba(225,190,255,.66)'], [0.5, 'rgba(140,80,240,.55)'], [1, 'rgba(20,200,180,.62)']],
@@ -149,7 +122,7 @@ function flower(c: Ctx, x: number, y: number, r: number, tone: Tone) {
 
 /** Quân kèm skin: hào quang sau lưng, thân đổi màu, phụ kiện phía trước. */
 export function paintSkinned(c: Ctx, id: UnitId, t: number, skin: UnitSkin) {
-  const top = TOP[id];
+  const top = UNIT_TOP[id];
   if (skin === 'solar') {
     c.save();
     c.translate(0, top + 24);
@@ -206,7 +179,7 @@ export function unitCard(c: Ctx, x: number, y: number, s: number, id: UnitId, ti
   c.scale(k, k);
   tierBack(c, tier);
   paintSkinned(c, id, 0.6, skin);
-  tierFront(c, tier);
+  tierFront(c, tier, UNIT_TOP[id]);
   c.restore();
 }
 

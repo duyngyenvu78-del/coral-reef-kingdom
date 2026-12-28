@@ -8,6 +8,7 @@ import { BUILDING_BOX, BUILDINGS, paintBuilding, restoredOf } from '../render/ki
 import { DailyMissionsModal } from '../ui/DailyMissionsModal.tsx';
 import { missionDot, Wallet } from '../ui/Meta.tsx';
 import { ShopModal } from '../ui/ShopModal.tsx';
+import { contactShadow } from '../render/reefArt.ts';
 import { Thumb } from '../ui/Thumb.tsx';
 import { SettingsModal } from '../ui/SettingsModal.tsx';
 import { useSave } from '../ui/useSave.ts';
@@ -89,6 +90,12 @@ export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; on
                       const k = Math.min(w / (box.w + 16), h / (box.h + 24));
                       c.translate(w / 2, h - 8 * k - 1);
                       c.scale(k, k);
+                      // bệ cát và bóng tiếp xúc như ở màn chính
+                      c.fillStyle = '#d8cf9e';
+                      c.beginPath();
+                      c.ellipse(0, 1, box.w * 0.6, box.w * 0.13, 0, 0, Math.PI * 2);
+                      c.fill();
+                      contactShadow(c, box.w * 0.08, 0, box.w * 0.52, box.w * 0.11, 0.6);
                       paintBuilding(c, BUILDINGS[chapter - 1]);
                     }}
                   />

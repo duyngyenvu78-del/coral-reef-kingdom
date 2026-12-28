@@ -633,26 +633,63 @@ export const TIER_TONES: Tone[] = [
   ['#fff6b0', '#ffb21f', '#b35e08'],
 ];
 
-export function pedestal(c: Ctx, tier: number, r: number) {
+export interface UnitBase {
+  top: Tone;
+  side: Tone;
+  ring: string;
+  glow?: boolean;
+}
+
+export const PEARL_BASE: UnitBase = { top: ['#ffffff', '#e6f0e4', '#92b4aa'], side: ['#a9cdc2', '#e2f2ea', '#46727a'], ring: 'rgba(255,255,255,.9)' };
+
+/** Đỉnh đầu từng quân trong hộp 100×100, để đội vương miện đúng chỗ. */
+export const UNIT_TOP: Record<UnitId, number> = { turtle: -74, lobster: -66, octopus: -80, seahorse: -88 };
+
+/** Đế quân cờ dày: bóng xiên trên mặt ô, thành vát, mặt trên có gờ và vòng màu cấp. Mặt đế ở y=0. */
+export function pedestal(c: Ctx, tier: number, r: number, base: UnitBase = PEARL_BASE) {
   const tone = TIER_TONES[tier - 1];
-  const depth = r * 0.24;
-  contactShadow(c, r * 0.14, depth + r * 0.08, r * 1.25, r * 0.48, 0.45);
+  const depth = r * 0.34;
+  const ry = r * 0.44;
+  contactShadow(c, r * 0.34, depth + ry * 0.45, r * 1.3, r * 0.56, 0.68);
+  const drum = (top: number, bottom: number, rx: number, fill: CanvasGradient | string) => {
+    c.beginPath();
+    c.ellipse(0, bottom, rx, rx * 0.44, 0, 0, Math.PI);
+    c.ellipse(0, top, rx, rx * 0.44, 0, Math.PI, 0, true);
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+  };
   const side = c.createLinearGradient(-r, 0, r, 0);
-  side.addColorStop(0, tone[1]);
-  side.addColorStop(0.3, tone[0]);
-  side.addColorStop(1, tone[2]);
+  side.addColorStop(0, base.side[0]);
+  side.addColorStop(0.28, base.side[1]);
+  side.addColorStop(1, base.side[2]);
+  drum(0, depth, r, side);
+  // chân đế tối (contact AO) và đai màu cấp
+  drum(depth * 0.72, depth, r, 'rgba(8,10,35,.34)');
+  drum(depth * 0.2, depth * 0.52, r, tone[1]);
+  c.fillStyle = 'rgba(255,255,255,.45)';
+  c.fillRect(-r * 0.72, depth * 0.2 + ry * 0.62, r * 0.3, depth * 0.3);
+  solid(c, ellipse(0, 0, r, ry), base.top, [-r, -ry, r * 2, ry * 2], r * 0.09);
   c.beginPath();
-  c.ellipse(0, depth, r, r * 0.42, 0, 0, Math.PI);
-  c.ellipse(0, 0, r, r * 0.42, 0, Math.PI, 0, true);
-  c.closePath();
-  c.fillStyle = side;
+  c.ellipse(0, r * 0.02, r * 0.76, ry * 0.74, 0, 0, TAU);
+  c.fillStyle = 'rgba(10,20,45,.16)';
   c.fill();
-  solid(c, ellipse(0, 0, r, r * 0.42), tone, [-r, -r * 0.42, r * 2, r * 0.84], r * 0.09);
   c.beginPath();
-  c.ellipse(0, 0, r * 0.72, r * 0.29, 0, 0, TAU);
-  c.strokeStyle = 'rgba(255,255,255,.75)';
-  c.lineWidth = r * 0.06;
+  c.ellipse(0, -r * 0.01, r * 0.72, ry * 0.68, 0, 0, TAU);
+  c.save();
+  c.strokeStyle = base.ring;
+  c.lineWidth = r * 0.075;
+  if (base.glow) {
+    // đế tối: viền phát sáng cyan → magenta
+    const ring = c.createLinearGradient(-r, 0, r, 0);
+    ring.addColorStop(0, '#62f2ff');
+    ring.addColorStop(1, '#ff62cc');
+    c.strokeStyle = ring;
+    c.shadowColor = base.ring;
+    c.shadowBlur = r * 0.35;
+  }
   c.stroke();
+  c.restore();
 }
 
 function crystal(c: Ctx, x: number, y: number, h: number, tone: Tone, lean: number) {
@@ -679,7 +716,21 @@ function crystal(c: Ctx, x: number, y: number, h: number, tone: Tone, lean: numb
   c.restore();
 }
 
-/** Phụ kiện phía sau quân (hộp 100×100): pha lê từ C3, hào quang C5. */
+/** Cánh san hô của cấp 5. */
+function coralWing(c: Ctx, side: number) {
+  c.save();
+  c.scale(side, 1);
+  for (const [len, angle, w] of [[46, -1.05, 11], [50, -0.55, 12], [42, -0.05, 11], [30, 0.42, 9]]) {
+    const x = 22 + Math.cos(angle) * len;
+    const y = -40 + Math.sin(angle) * len;
+    const path: Path = taper([[20, -38], [22 + Math.cos(angle - 0.25) * len * 0.6, -40 + Math.sin(angle - 0.25) * len * 0.6], [x, y]], w, w * 0.5);
+    solid(c, path, ['#fff0c0', '#ff9d54', '#c23a62'], [Math.min(20, x) - 6, Math.min(-38, y) - 6, len, len], 2);
+    pearl(c, x, y, w * 0.34);
+  }
+  c.restore();
+}
+
+/** Phụ kiện phía sau quân (hộp 100×100): vây C2, pha lê C3–C4, cánh và hào quang C5. */
 export function tierBack(c: Ctx, tier: number) {
   if (tier >= 5) {
     const g = c.createRadialGradient(0, -50, 8, 0, -50, 70);
@@ -688,34 +739,79 @@ export function tierBack(c: Ctx, tier: number) {
     g.addColorStop(1, 'rgba(255,170,20,0)');
     c.fillStyle = g;
     c.fillRect(-70, -120, 140, 140);
-    c.fillStyle = 'rgba(255,236,140,.75)';
-    for (let i = 0; i < 9; i++) {
-      const a = Math.PI * (1.02 + (i / 8) * 0.96);
-      c.beginPath();
-      c.moveTo(Math.cos(a - 0.07) * 38, -48 + Math.sin(a - 0.07) * 38);
-      c.lineTo(Math.cos(a) * 68, -48 + Math.sin(a) * 68);
-      c.lineTo(Math.cos(a + 0.07) * 38, -48 + Math.sin(a + 0.07) * 38);
-      c.fill();
-    }
+    for (const side of [-1, 1]) coralWing(c, side);
+    return;
   }
+  if (tier === 2)
+    for (const s of [-1, 1])
+      solid(c, (k) => { k.beginPath(); k.moveTo(s * 24, -48); k.quadraticCurveTo(s * 58, -66, s * 55, -34); k.quadraticCurveTo(s * 44, -36, s * 26, -24); k.closePath(); }, ['#e0fff6', '#2fd4b4', '#0c6a72'], [s * 40 - 18, -66, 36, 44], 2);
   if (tier >= 3) {
     const tone = TIER_TONES[tier - 1];
     for (const s of [-1, 1]) {
-      crystal(c, s * 40, -10, tier >= 4 ? 52 : 40, tone, s * 0.35);
-      if (tier >= 4) crystal(c, s * 50, -4, 32, tone, s * 0.75);
+      crystal(c, s * 37, -14, tier >= 4 ? 62 : 52, tone, s * 0.38);
+      crystal(c, s * 46, -6, tier >= 4 ? 44 : 30, tone, s * 0.85);
     }
+    if (tier >= 4) crystal(c, 0, -64, 34, tone, 0);
   }
 }
 
-/** Phụ kiện phía trước: ngọc ngực C2, vương miện C4 (nhỏ) và C5 (lớn). */
-export function tierFront(c: Ctx, tier: number) {
-  if (tier === 2 || tier === 3) {
-    solid(c, ellipse(0, -14, 9, 10), TIER_TONES[tier - 1], [-9, -24, 18, 20], 2);
-    gloss(c, -3, -18, 3.5, 2.2);
+/** Giáp vai hai bên; `spike` thêm gai cho cấp 4–5. */
+function pauldrons(c: Ctx, tone: Tone, r: number, spike: boolean) {
+  for (const s of [-1, 1]) {
+    const x = s * 33;
+    if (spike)
+      solid(c, (k) => { k.beginPath(); k.moveTo(x - s * 3, -32); k.lineTo(x + s * (r + 9), -46); k.lineTo(x + s * r, -24); k.closePath(); }, tone, [x - 18, -46, 36, 24], 1);
+    solid(c, (k) => { k.beginPath(); k.ellipse(x, -24, r, r * 0.86, s * 0.45, Math.PI * 0.95, Math.PI * 2.05); k.quadraticCurveTo(x, -20, x - r, -24); }, tone, [x - r, -24 - r, r * 2, r * 1.4], 2.5);
+    pearl(c, x + s * 1.5, -28, r * 0.24);
   }
-  if (tier >= 4) {
-    const w = tier === 5 ? 24 : 17;
-    const y = -78;
+}
+
+/** Phụ kiện phía trước: giáp vai C2, khiên chạm C3, giáp tím và mạch năng lượng C4, vương miện C5. */
+export function tierFront(c: Ctx, tier: number, top = -74) {
+  if (tier === 1) return;
+  const tone = TIER_TONES[tier - 1];
+  pauldrons(c, tone, tier === 2 ? 11 : tier === 3 ? 13 : 16, tier >= 4);
+  if (tier === 2) {
+    solid(c, ellipse(0, -12, 9, 10), tone, [-9, -22, 18, 20], 2);
+    gloss(c, -3, -16, 3.5, 2.2);
+    return;
+  }
+  const chest: Path = (k) => {
+    k.beginPath();
+    k.moveTo(-17, -24);
+    k.quadraticCurveTo(0, -18, 17, -24);
+    k.quadraticCurveTo(17, -2, 0, 6);
+    k.quadraticCurveTo(-17, -2, -17, -24);
+  };
+  solid(c, chest, tier === 5 ? TIER_TONES[4] : tone, [-17, -24, 34, 30], 3);
+  c.save();
+  c.translate(0, -11);
+  c.scale(0.68, 0.68);
+  c.translate(0, 11);
+  c.strokeStyle = 'rgba(255,255,255,.8)';
+  c.lineWidth = 2.4;
+  chest(c);
+  c.stroke();
+  c.restore();
+  pearl(c, 0, -11, 5.5);
+  if (tier === 4) {
+    // mạch năng lượng tím-hồng hai bên thân
+    c.lineCap = 'round';
+    for (const s of [-1, 1])
+      for (const [w, color] of [[5, 'rgba(190,90,255,.6)'], [2, '#ffe6ff']] as const) {
+        c.strokeStyle = color;
+        c.lineWidth = w;
+        c.beginPath();
+        c.moveTo(s * 19, -20);
+        c.lineTo(s * 30, -14);
+        c.lineTo(s * 25, -8);
+        c.lineTo(s * 39, 0);
+        c.stroke();
+      }
+  }
+  if (tier === 5) {
+    const w = 23;
+    const y = top + 9;
     const crown: Path = (k) => {
       k.beginPath();
       k.moveTo(-w, y);
@@ -727,9 +823,9 @@ export function tierFront(c: Ctx, tier: number) {
       k.lineTo(w, y);
       k.quadraticCurveTo(0, y + w * 0.35, -w, y);
     };
-    solid(c, crown, tier === 5 ? TIER_TONES[4] : ['#ffffff', '#d9c4ff', '#7b53c4'], [-w, y - w, w * 2, w], 2.5);
-    for (const [x, dy] of [[-w * 1.15, -w * 0.85], [0, -w * 1.15], [w * 1.15, -w * 0.85]]) pearl(c, x, y + dy, w * 0.17);
-    solid(c, ellipse(0, y - w * 0.2, w * 0.18, w * 0.22), TIER_TONES[tier === 5 ? 2 : 3], [-6, y - 12, 12, 12], 0);
+    solid(c, crown, tone, [-w, y - w, w * 2, w], 2.5);
+    for (const [x, dy] of [[-w * 1.15, -w * 0.85], [0, -w * 1.15], [w * 1.15, -w * 0.85]]) pearl(c, x, y + dy, w * 0.18);
+    solid(c, ellipse(0, y - w * 0.2, w * 0.18, w * 0.22), ['#c4e4ff', '#2f8fe6', '#164a9c'], [-6, y - 12, 12, 12], 0);
   }
 }
 

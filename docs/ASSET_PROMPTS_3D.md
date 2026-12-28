@@ -1,0 +1,569 @@
+# Bộ prompt ảnh 3D – Coral Reef Kingdom
+
+Thay hình Canvas 2D bằng sprite WebP render 3D. **Không cần sửa code game**: chép ảnh vào `public/assets/sprites/`, khai báo trong `manifest.json`. Thiếu ảnh nào thì ảnh đó tự quay về hình vẽ bằng code, nên có thể làm dần.
+
+## 1. Prompt chung
+
+Ghép vào **mọi** prompt bên dưới (phần "Global style" đứng trước phần riêng).
+
+**Global style**
+
+```
+chibi stylized ocean kingdom game asset, 3D render, clay-toy material with glossy pearl PBR highlights, rounded chunky shapes, key light from top-left at 40 degrees, teal rim light on the opposite edge, soft contact ambient occlusion only under the object, orthographic-like 3/4 view tilted down about 20 degrees, centered, full object inside frame, transparent background
+```
+
+**Negative prompt**
+
+```
+dark brown ink outline, #492818 stroke, any outline or cel shading, flat vector clipart, photorealism, horror, gore, background scenery, floor plane, hard drop shadow, text, letters, numbers, logo, watermark, signature, frame, cropped parts, extra limbs
+```
+
+Quy tắc xuất file:
+- WebP có alpha, chất lượng 80–85, sRGB. Công cụ không tạo được nền trong suốt thì render nền xám phẳng rồi tách nền, kiểm tra không còn viền bẩn.
+- Đúng tỷ lệ khung ghi ở từng mục (game kéo ảnh vừa khít khung, sai tỷ lệ là bị méo).
+- Vật đứng trên đất: đáy chân chạm **mép dưới** ảnh, căn giữa theo chiều ngang.
+- Bóng tiếp xúc chỉ được mờ và nhỏ; game đã tự vẽ bóng dưới quân.
+- Giữ cùng một nhân vật giữa các cấp: tạo cấp 1 trước, dùng làm ảnh tham chiếu cho cấp 2–5.
+
+## 2. Chiến binh (20 ảnh tiến hoá)
+
+Mỗi ảnh 384×384 px, ≤ 45 KB. File và key: `<quân>_c<cấp>`, ví dụ `turtle_c3`.
+Có ảnh `_cN` thì game không đắp thêm giáp/cánh vẽ bằng code (bệ đỡ theo cấp vẫn còn).
+
+
+### Rùa Khiên Hổ Phách (`turtle`)
+
+Làm thêm một ảnh gốc `turtle.webp` (dáng cấp 1): dùng ở màn hình chính, và thay cho cấp nào chưa có ảnh riêng.
+
+
+**C1 – Con non** → `turtle_c1.webp`
+
+```
+a cute sea turtle guardian, mint-to-emerald green skin, big round amber-gold shell shield, determined friendly eyes, facing the viewer, tiny baby form, no armor, very round proportions
+```
+
+
+**C2 – Thủ vệ** → `turtle_c2.webp`
+
+```
+a cute sea turtle guardian, mint-to-emerald green skin, big round amber-gold shell shield, determined friendly eyes, facing the viewer, slightly bigger, small jade-teal shoulder guards and a jade gem on the chest, two small teal fins behind
+```
+
+
+**C3 – Chiến binh** → `turtle_c3.webp`
+
+```
+a cute sea turtle guardian, mint-to-emerald green skin, big round amber-gold shell shield, determined friendly eyes, facing the viewer, warrior form, sapphire-blue pauldrons and chest plate with a pearl, two blue crystal clusters rising behind the shoulders
+```
+
+
+**C4 – Tinh anh** → `turtle_c4.webp`
+
+```
+a cute sea turtle guardian, mint-to-emerald green skin, big round amber-gold shell shield, determined friendly eyes, facing the viewer, elite form, spiked amethyst-violet armor, violet-pink energy veins, three tall violet crystals behind
+```
+
+
+**C5 – Thần thoại** → `turtle_c5.webp`
+
+```
+a cute sea turtle guardian, mint-to-emerald green skin, big round amber-gold shell shield, determined friendly eyes, facing the viewer, mythic form, golden armor, glowing golden aura and two wings made of coral behind, majestic
+```
+
+
+### Tôm Hùm Càng Búa (`lobster`)
+
+Làm thêm một ảnh gốc `lobster.webp` (dáng cấp 1): dùng ở màn hình chính, và thay cho cấp nào chưa có ảnh riêng.
+
+
+**C1 – Con non** → `lobster_c1.webp`
+
+```
+a cute coral-red lobster warrior with two oversized hammer-shaped claws, long antennae, confident grin, facing the viewer, tiny baby form, no armor, very round proportions
+```
+
+
+**C2 – Thủ vệ** → `lobster_c2.webp`
+
+```
+a cute coral-red lobster warrior with two oversized hammer-shaped claws, long antennae, confident grin, facing the viewer, slightly bigger, small jade-teal shoulder guards and a jade gem on the chest, two small teal fins behind
+```
+
+
+**C3 – Chiến binh** → `lobster_c3.webp`
+
+```
+a cute coral-red lobster warrior with two oversized hammer-shaped claws, long antennae, confident grin, facing the viewer, warrior form, sapphire-blue pauldrons and chest plate with a pearl, two blue crystal clusters rising behind the shoulders
+```
+
+
+**C4 – Tinh anh** → `lobster_c4.webp`
+
+```
+a cute coral-red lobster warrior with two oversized hammer-shaped claws, long antennae, confident grin, facing the viewer, elite form, spiked amethyst-violet armor, violet-pink energy veins, three tall violet crystals behind
+```
+
+
+**C5 – Thần thoại** → `lobster_c5.webp`
+
+```
+a cute coral-red lobster warrior with two oversized hammer-shaped claws, long antennae, confident grin, facing the viewer, mythic form, golden armor, glowing golden aura and two wings made of coral behind, majestic
+```
+
+
+### Bạch Tuộc Mực Tím (`octopus`)
+
+Làm thêm một ảnh gốc `octopus.webp` (dáng cấp 1): dùng ở màn hình chính, và thay cho cấp nào chưa có ảnh riêng.
+
+
+**C1 – Con non** → `octopus_c1.webp`
+
+```
+a cute violet octopus mage with big glossy eyes and curled tentacles, a small bead of purple ink, facing the viewer, tiny baby form, no armor, very round proportions
+```
+
+
+**C2 – Thủ vệ** → `octopus_c2.webp`
+
+```
+a cute violet octopus mage with big glossy eyes and curled tentacles, a small bead of purple ink, facing the viewer, slightly bigger, small jade-teal shoulder guards and a jade gem on the chest, two small teal fins behind
+```
+
+
+**C3 – Chiến binh** → `octopus_c3.webp`
+
+```
+a cute violet octopus mage with big glossy eyes and curled tentacles, a small bead of purple ink, facing the viewer, warrior form, sapphire-blue pauldrons and chest plate with a pearl, two blue crystal clusters rising behind the shoulders
+```
+
+
+**C4 – Tinh anh** → `octopus_c4.webp`
+
+```
+a cute violet octopus mage with big glossy eyes and curled tentacles, a small bead of purple ink, facing the viewer, elite form, spiked amethyst-violet armor, violet-pink energy veins, three tall violet crystals behind
+```
+
+
+**C5 – Thần thoại** → `octopus_c5.webp`
+
+```
+a cute violet octopus mage with big glossy eyes and curled tentacles, a small bead of purple ink, facing the viewer, mythic form, golden armor, glowing golden aura and two wings made of coral behind, majestic
+```
+
+
+### Cá Ngựa Tia Sáng (`seahorse`)
+
+Làm thêm một ảnh gốc `seahorse.webp` (dáng cấp 1): dùng ở màn hình chính, và thay cho cấp nào chưa có ảnh riêng.
+
+
+**C1 – Con non** → `seahorse_c1.webp`
+
+```
+a cute golden-yellow seahorse archer, curled tail, translucent fin, a small beam of light at the snout, facing the viewer, tiny baby form, no armor, very round proportions
+```
+
+
+**C2 – Thủ vệ** → `seahorse_c2.webp`
+
+```
+a cute golden-yellow seahorse archer, curled tail, translucent fin, a small beam of light at the snout, facing the viewer, slightly bigger, small jade-teal shoulder guards and a jade gem on the chest, two small teal fins behind
+```
+
+
+**C3 – Chiến binh** → `seahorse_c3.webp`
+
+```
+a cute golden-yellow seahorse archer, curled tail, translucent fin, a small beam of light at the snout, facing the viewer, warrior form, sapphire-blue pauldrons and chest plate with a pearl, two blue crystal clusters rising behind the shoulders
+```
+
+
+**C4 – Tinh anh** → `seahorse_c4.webp`
+
+```
+a cute golden-yellow seahorse archer, curled tail, translucent fin, a small beam of light at the snout, facing the viewer, elite form, spiked amethyst-violet armor, violet-pink energy veins, three tall violet crystals behind
+```
+
+
+**C5 – Thần thoại** → `seahorse_c5.webp`
+
+```
+a cute golden-yellow seahorse archer, curled tail, translucent fin, a small beam of light at the snout, facing the viewer, mythic form, golden armor, glowing golden aura and two wings made of coral behind, majestic
+```
+
+
+## 3. Skin chiến binh (4 bộ)
+
+384×384 px, ≤ 45 KB. Ghép mô tả quân (mục 2) với mô tả skin. Key: `<quân>_<skin>` (16 ảnh), ví dụ `lobster_solar`.
+Không có ảnh skin thì game tự phủ màu + phụ kiện lên ảnh quân gốc. Muốn vẽ riêng từng cấp: `<quân>_<skin>_c<cấp>`.
+
+Thứ tự ưu tiên game dùng: `turtle_amber_c3` → `turtle_c3` → `turtle_amber` → `turtle` → hình vẽ bằng code.
+
+**Lưu ý:** nếu đã có `turtle_c3` thì người mặc skin Hổ Phách ở cấp 3 sẽ thấy `turtle_c3` được phủ màu skin (amber/quartz/solar có phủ màu; festival chỉ thêm phụ kiện).
+
+
+**Hổ Phách Cổ Đại** (`amber`): `turtle_amber.webp`, `lobster_amber.webp`, `octopus_amber.webp`, `seahorse_amber.webp`
+
+```
+<mô tả quân>, ancient amber skin: warm honey-orange translucent amber tint, amber gems embedded in the body
+```
+
+
+**Thạch Anh Phát Quang** (`quartz`): `turtle_quartz.webp`, `lobster_quartz.webp`, `octopus_quartz.webp`, `seahorse_quartz.webp`
+
+```
+<mô tả quân>, glowing quartz skin: violet-to-teal crystalline tint, luminous quartz shards on the shoulders
+```
+
+
+**San Hô Lễ Hội** (`festival`): `turtle_festival.webp`, `lobster_festival.webp`, `octopus_festival.webp`, `seahorse_festival.webp`
+
+```
+<mô tả quân>, festival coral skin: pink and yellow flower-like coral garland, confetti pearls, party colors
+```
+
+
+**Chiến Thần Thái Dương** (`solar`): `turtle_solar.webp`, `lobster_solar.webp`, `octopus_solar.webp`, `seahorse_solar.webp`
+
+```
+<mô tả quân>, sun warlord skin: radiant gold plating and a sunburst halo of orange-gold rays behind the head
+```
+
+
+## 4. Quái và trùm
+
+Ảnh vuông, quay mặt về người chơi, chân ở mép dưới. Game tự phóng to trùm, tự phủ màu cho trạng thái giáp/biến dị, nên **không** vẽ hiệu ứng trạng thái vào ảnh. Key nằm trong nhóm `units`.
+
+
+**Cua Gai** → `crab.webp` · 256×256 px · ≤ 30 KB
+
+```
+a small mischievous magenta-pink crab with amber crystal spikes on its shell, raised pincers
+```
+
+
+**Cua con (boss gọi ra)** → `crablet.webp` · 192×192 px · ≤ 20 KB
+
+```
+a tiny baby version of the spiky magenta crab, oversized eyes
+```
+
+
+**Cua Đá Giáp** → `stoneCrab.webp` · 256×256 px · ≤ 35 KB
+
+```
+a sturdy crab wearing a grey-teal rock armor shell with patches of green moss
+```
+
+
+**Cá Kiếm** → `swordfish.webp` · 256×256 px · ≤ 30 KB
+
+```
+a swift blue swordfish seen head-first swimming toward the viewer, sword pointing down-forward
+```
+
+
+**Sứa Điện** → `jelly.webp` · 256×256 px · ≤ 30 KB
+
+```
+an electric jellyfish with a yellow and violet translucent bell, small lightning sparks
+```
+
+
+**Ốc Mượn Hồn Giáp Đá** → `hermit.webp` · 256×256 px · ≤ 35 KB
+
+```
+an orange hermit crab inside a heavy grey stone spiral shell
+```
+
+
+**Cá Mập Búa** → `hammerShark.webp` · 256×256 px · ≤ 35 KB
+
+```
+a chubby slate-blue hammerhead shark facing the viewer, cheeky toothy grin
+```
+
+
+**Mảnh đá (boss gọi ra)** → `shard.webp` · 192×192 px · ≤ 20 KB
+
+```
+a small living rock shard creature, brown-grey with tiny eyes
+```
+
+
+**Cua Hoàng Đế (boss 2-5)** → `emperor.webp` · 512×512 px · ≤ 80 KB
+
+```
+a huge regal red-orange king crab with a golden crest and barnacle armor, imposing but cute
+```
+
+
+**Đại Ốc Nham Thạch (boss 3-5)** → `volcano.webp` · 512×512 px · ≤ 80 KB
+
+```
+a giant volcanic conch creature, dark basalt spiral shell with glowing orange cracks and fire crystals
+```
+
+
+**Trùm Bạch Tuộc Khổng Lồ (boss 4-5)** → `octoLord.webp` · 512×512 px · ≤ 90 KB
+
+```
+a giant deep-purple octopus overlord with a crown of amber crystals and pink spots
+```
+
+
+**Thủy Quái Cổ Đại – phase 1 (boss 5-5)** → `ancient.webp` · 512×512 px · ≤ 100 KB
+
+```
+an ancient sea leviathan in dark teal stone plate armor with cyan glowing runes, calm menacing eyes
+```
+
+
+**Thủy Quái Cổ Đại – phase 2** → `ancient2.webp` · 512×512 px · ≤ 100 KB
+
+```
+the same ancient leviathan with armor broken off, exposed magenta-violet glowing core, enraged; keep identical silhouette and scale as phase 1
+```
+
+
+## 5. Công trình Living Kingdom (nhóm `buildings`)
+
+Đáy công trình ở mép dưới. Đèn, đèn lồng, cá và cực quang chuyển động vẫn do code vẽ đè lên theo vị trí của hình cũ: giữ bố cục gần giống hình hiện tại (đỉnh đèn hải đăng ở trên cùng, cổng vòm rỗng ở giữa) và soát lại sau khi thả ảnh.
+
+
+**Tháp Hải Đăng Pha Lê** → `lighthouse.webp` · 288×752 px · ≤ 70 KB
+
+```
+a slender coral lighthouse with a glowing crystal lantern on top
+```
+
+
+**Vườn Hải Quỳ Phát Quang** → `anemoneGarden.webp` · 400×224 px · ≤ 45 KB
+
+```
+a cluster of three bioluminescent sea anemones in pink, teal and violet
+```
+
+
+**Tượng Đài Vỏ Ốc Hổ Phách** → `conchMonument.webp` · 320×672 px · ≤ 70 KB
+
+```
+a tall monument of a giant amber conch shell on a pearl pedestal
+```
+
+
+**Cổng Khải Hoàn Thành Cổ** → `triumphArch.webp` · 750×588 px · ≤ 90 KB
+
+```
+an ancient sunken-city triumphal arch with coral growth and teal gems, open in the middle
+```
+
+
+**Cung Điện Ngọc Trai** → `palace.webp` · 660×486 px · ≤ 90 KB
+
+```
+a fairytale pearl palace with shell domes and soft aqua windows
+```
+
+
+## 6. Cổng, vật trên bàn, Cá Voi, đạo cụ (nhóm `props`)
+
+Hai cổng là ảnh cả cụm, thay toàn bộ phần thân vẽ bằng code.
+
+
+**Cổng Ngọc Trai (TitleScreen)** → `pearlGate.webp` · 880×440 px · ≤ 120 KB
+
+```
+a grand open scallop-shell gate holding one giant glowing pearl, coral pillars on both sides; base sits on the bottom edge
+```
+
+
+**Cổng Ngọc Trai (trong trận)** → `battleGate.webp` · 1040×260 px · ≤ 70 KB
+
+```
+a very wide low gate: central pink scallop shell, teal pearl-studded energy rails to both sides ending in two short posts; base at the bottom edge
+```
+
+
+**Vỏ Sò Ngọc** → `shellPearl.webp` · 256×256 px · ≤ 25 KB
+
+```
+an open golden-orange clam shell holding a glowing pearl
+```
+
+
+**Đá Ngầm** → `reefRock.webp` · 256×256 px · ≤ 25 KB
+
+```
+a blue-grey reef boulder with small coral and seaweed tufts; base at the bottom edge
+```
+
+
+**Cá Voi Xanh** → `blueWhale.webp` · 1024×512 px · ≤ 120 KB
+
+```
+a friendly giant blue whale in side view, head pointing RIGHT, light belly, big gentle eye
+```
+
+
+**Búa San Hô** → `hammer.webp` · 192×192 px · ≤ 15 KB
+
+```
+a toy war hammer made of pink coral with pearl studs, tilted 30 degrees
+```
+
+
+**Sao Tiến Hóa** → `star.webp` · 192×192 px · ≤ 15 KB
+
+```
+a plump glossy golden starfish-star with a soft glow
+```
+
+
+**Ngọc Sạc Trượng** → `charge.webp` · 192×192 px · ≤ 15 KB
+
+```
+a cyan energy pearl with a small lightning swirl inside
+```
+
+
+**Khiên Vua Biển** → `shield.webp` · 192×192 px · ≤ 15 KB
+
+```
+a royal teal-and-gold shell-shaped shield with a pearl in the middle
+```
+
+
+**Rương San Hô** → `chest.webp` · 192×192 px · ≤ 18 KB
+
+```
+a small coral treasure chest with gold trim, lid slightly open, glowing inside
+```
+
+
+**Túi/đống Ngọc Trai** → `pearls.webp` · 192×192 px · ≤ 15 KB
+
+```
+a small pile of three glossy white-pink pearls
+```
+
+
+**Vỏ Sò Vàng** → `shells.webp` · 192×192 px · ≤ 15 KB
+
+```
+a single golden scallop shell coin
+```
+
+
+**Không có chỗ cắm ảnh:** "Vỏ Sò Thu Hồi" (nút Thu Hồi) và "Quyền Trượng San Hô" (nút kỹ năng) hiện là icon SVG trong `src/ui/icons.tsx`; nền rạn, bệ quân, hiệu ứng và bản đồ luôn vẽ bằng code. Muốn thay phải sửa code.
+
+## 7. Ảnh cửa hàng Google Play (không nằm trong manifest)
+
+**App icon** – 512×512 PNG 32-bit, ≤ 1024 KB, **nền đặc** (Play tự bo góc), chủ thể trong 66% giữa.
+
+```
+app icon: a cute amber-shield sea turtle hugging a giant glowing pearl inside an open pink scallop shell, deep teal ocean gradient background, bold simple silhouette, readable at 48px, no text
+```
+
+Thay `public/icons/icon-192.png`, `icon-512.png`, `apple-touch-icon.png` (180×180); bản `icon-maskable-512.png` chừa lề 20% mỗi phía.
+
+**Feature graphic** – 1024×500 PNG/JPG, không trong suốt.
+
+```
+wide key art: the four sea friends (turtle, lobster, octopus, seahorse) standing guard in front of a glowing pearl gate on a sunlit coral reef, cheerful, depth of field, empty space in the upper third for a title added later, no text
+```
+
+
+## 8. `public/assets/sprites/manifest.json` mẫu đầy đủ
+
+53 ảnh `units`, 5 `buildings`, 12 `props`. Đường dẫn tính từ `public/assets/sprites/`. **Chỉ khai báo file đã thật sự có**: mỗi dòng trỏ tới file thiếu là một lỗi 404 (game vẫn chạy).
+
+Key được đọc ở: `src/render/spriteLoader.ts` (`unitArt`), `skins.ts`, `battleCanvas.ts`, `kingdom.ts`, `reefArt.ts`, `diorama.ts`, `oceanScene.ts`. File hiện tại trong repo để trống.
+
+```json
+{
+  "version": 1,
+  "units": {
+    "turtle": "units/turtle.webp",
+    "lobster": "units/lobster.webp",
+    "octopus": "units/octopus.webp",
+    "seahorse": "units/seahorse.webp",
+    "turtle_c1": "units/turtle_c1.webp",
+    "turtle_c2": "units/turtle_c2.webp",
+    "turtle_c3": "units/turtle_c3.webp",
+    "turtle_c4": "units/turtle_c4.webp",
+    "turtle_c5": "units/turtle_c5.webp",
+    "lobster_c1": "units/lobster_c1.webp",
+    "lobster_c2": "units/lobster_c2.webp",
+    "lobster_c3": "units/lobster_c3.webp",
+    "lobster_c4": "units/lobster_c4.webp",
+    "lobster_c5": "units/lobster_c5.webp",
+    "octopus_c1": "units/octopus_c1.webp",
+    "octopus_c2": "units/octopus_c2.webp",
+    "octopus_c3": "units/octopus_c3.webp",
+    "octopus_c4": "units/octopus_c4.webp",
+    "octopus_c5": "units/octopus_c5.webp",
+    "seahorse_c1": "units/seahorse_c1.webp",
+    "seahorse_c2": "units/seahorse_c2.webp",
+    "seahorse_c3": "units/seahorse_c3.webp",
+    "seahorse_c4": "units/seahorse_c4.webp",
+    "seahorse_c5": "units/seahorse_c5.webp",
+    "turtle_amber": "units/turtle_amber.webp",
+    "lobster_amber": "units/lobster_amber.webp",
+    "octopus_amber": "units/octopus_amber.webp",
+    "seahorse_amber": "units/seahorse_amber.webp",
+    "turtle_quartz": "units/turtle_quartz.webp",
+    "lobster_quartz": "units/lobster_quartz.webp",
+    "octopus_quartz": "units/octopus_quartz.webp",
+    "seahorse_quartz": "units/seahorse_quartz.webp",
+    "turtle_festival": "units/turtle_festival.webp",
+    "lobster_festival": "units/lobster_festival.webp",
+    "octopus_festival": "units/octopus_festival.webp",
+    "seahorse_festival": "units/seahorse_festival.webp",
+    "turtle_solar": "units/turtle_solar.webp",
+    "lobster_solar": "units/lobster_solar.webp",
+    "octopus_solar": "units/octopus_solar.webp",
+    "seahorse_solar": "units/seahorse_solar.webp",
+    "crab": "units/crab.webp",
+    "crablet": "units/crablet.webp",
+    "stoneCrab": "units/stoneCrab.webp",
+    "swordfish": "units/swordfish.webp",
+    "jelly": "units/jelly.webp",
+    "hermit": "units/hermit.webp",
+    "hammerShark": "units/hammerShark.webp",
+    "shard": "units/shard.webp",
+    "emperor": "units/emperor.webp",
+    "volcano": "units/volcano.webp",
+    "octoLord": "units/octoLord.webp",
+    "ancient": "units/ancient.webp",
+    "ancient2": "units/ancient2.webp"
+  },
+  "buildings": {
+    "lighthouse": "buildings/lighthouse.webp",
+    "anemoneGarden": "buildings/anemoneGarden.webp",
+    "conchMonument": "buildings/conchMonument.webp",
+    "triumphArch": "buildings/triumphArch.webp",
+    "palace": "buildings/palace.webp"
+  },
+  "props": {
+    "pearlGate": "props/pearlGate.webp",
+    "battleGate": "props/battleGate.webp",
+    "shellPearl": "props/shellPearl.webp",
+    "reefRock": "props/reefRock.webp",
+    "blueWhale": "props/blueWhale.webp",
+    "hammer": "props/hammer.webp",
+    "star": "props/star.webp",
+    "charge": "props/charge.webp",
+    "shield": "props/shield.webp",
+    "chest": "props/chest.webp",
+    "pearls": "props/pearls.webp",
+    "shells": "props/shells.webp"
+  }
+}
+```
+
+## 9. Kiểm chứng sau khi thả ảnh
+
+1. `node scripts/check-sprites.mjs` – key lạ, file thiếu, file thừa, vượt dung lượng.
+2. `npm run build && node scripts/qa-release.mjs` – 0 lỗi console, 0 404, chụp lại các màn.
+3. Soát bằng mắt: chân quân chạm bệ, trùm không che thanh máu, công trình khớp đèn/cá chuyển động, Cá Voi bơi đúng hướng.
+4. Dung lượng: game tải **toàn bộ** ảnh trong manifest ở màn chờ (chờ tối đa 2,5 giây). Giữ tổng ≤ 3,5 MB; đủ cả bộ đúng ngân sách trên là khoảng 3,3 MB, mạng chậm sẽ thấy hình vẽ bằng code trước.

@@ -6,6 +6,7 @@ import type { BoardSkin } from '../game/shopCatalog.ts';
 import { surface, type Theme } from './oceanScene.ts';
 import { anemone, brainCoral, contactShadow, CORAL, coralBranch, ellipse, gloss, pearl, rng, solid, sparkle, type Ctx, type Tone } from './reefArt.ts';
 import { BOARDS, rimDecor } from './skins.ts';
+import { getSprite } from './spriteLoader.ts';
 
 const TAU = Math.PI * 2;
 type Pt = [number, number];
@@ -514,6 +515,9 @@ export function paintGate(k: Ctx, cx: number, gy: number, cell: number) {
   const span = cell * 2.34;
   const R = cell * 0.66;
   contactShadow(k, cx + cell * 0.1, gy + cell * 0.14, cell * 2.75, cell * 0.34, 0.55);
+  // ảnh 3D cả cụm cổng (tỷ lệ 4:1, đáy chân trụ sát mép dưới)
+  const art = getSprite('props', 'battleGate');
+  if (art) return void k.drawImage(art, cx - cell * 2.6, gy + cell * 0.3 - cell * 1.3, cell * 5.2, cell * 1.3);
   const barY = gy - cell * 0.2;
   for (const side of [-1, 1]) {
     const x0 = Math.min(cx + side * R * 0.7, cx + side * span);

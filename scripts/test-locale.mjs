@@ -75,5 +75,22 @@ await test('navigator: zh-Hant, zh-Hans-HK, in-ID, pt-BR', async () => {
   assert.deepEqual(['zh-Hant', 'zh-Hans-HK', 'in-ID', 'pt-BR', 'zh'].map((l) => matchNavigator([l])), ['zh-TW', 'zh-CN', 'id', 'pt', 'zh-CN']);
 });
 
+await test('api/geo: header Vercel → country, thiếu header → rỗng, không cache, cho gọi chéo origin', async () => {
+  const { default: handler, config } = await import('../api/geo.ts');
+  assert.equal(config.runtime, 'edge');
+  for (const [headers, country, source] of [[{ 'x-vercel-ip-country': 'JP' }, 'JP', 'vercel-edge'], [{}, '', 'none']]) {
+    const res = handler(new Request('https://x.test/api/geo', { headers }));
+    assert.deepEqual(await res.json(), { country, source });
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assert.equal(res.headers.get('access-control-allow-origin'), '*');
+  }
+});
+await test('loadMessages: đủ 12 ngôn ngữ, đúng tệp', async () => {
+  const { loadMessages } = await import('../src/i18n/locales/index.ts');
+  const { LOCALES } = await import('../src/i18n/types.ts');
+  const titles = new Set(await Promise.all(LOCALES.map(async (l) => (await loadMessages(l))['settings.title'] + (await loadMessages(l))['app.title'])));
+  assert.equal(titles.size, 12);
+});
+
 console.log(failed ? `\n${failed} FAIL` : '\nTất cả PASS');
 process.exit(failed ? 1 : 0);

@@ -17,7 +17,7 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #root { width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
-body { background: #04263f; user-select: none; -webkit-user-select: none; }
+body { background: #04263f; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 ul, ol { list-style: none; }
 button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: default; }
@@ -64,6 +64,9 @@ button:focus-visible { outline: 3px solid #fff27a; outline-offset: 2px; }
 
 .fit { display: block; width: 100%; white-space: nowrap; text-align: center; line-height: 1.25; }
 .fit > span { display: inline-block; white-space: nowrap; }
+/* Dấu chồng tầng của tiếng Thái cần dòng cao hơn. */
+:root:lang(th) .fit { line-height: 1.5; }
+:root:lang(th) :is(h2, h3, p, small, strong) { line-height: 1.45; }
 
 /* ── Vật liệu ngọc trai / thuỷ tinh ── */
 .card {
@@ -204,7 +207,7 @@ button:focus-visible { outline: 3px solid #fff27a; outline-offset: 2px; }
 .screen.battle > .stage { pointer-events: none; }
 .hud-top { align-items: flex-start; }
 .hud-title { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
-.hud-title h1 { width: 100%; display: flex; align-items: center; height: 36px; padding: 0 10px; border-radius: 18px; font-size: 17px; font-weight: 800; color: #fff; text-shadow: 0 1.5px 0 rgba(0, 30, 60, 0.6); background: rgba(4, 40, 68, 0.72); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 0 rgba(2, 34, 58, 0.5); backdrop-filter: blur(4px); }
+.hud-title h1 { width: 100%; display: flex; align-items: center; height: 36px; padding: 0 10px; border-radius: 18px; font-size: 17px; font-weight: 800; color: #fff; text-shadow: 0 1.5px 0 rgba(0, 30, 60, 0.6); background: rgba(4, 40, 68, 0.8); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 0 rgba(2, 34, 58, 0.5); }
 .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 24px; }
 .chip { display: flex; align-items: center; gap: 3px; height: 24px; padding: 0 5px; border-radius: 12px; color: #fff; font-size: 12px; font-weight: 800; background: rgba(4, 58, 92, 0.75); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 2px 0 rgba(2, 34, 58, 0.5); }
 .chip svg { width: 16px; height: 16px; }
@@ -413,8 +416,9 @@ button:focus-visible { outline: 3px solid #fff27a; outline-offset: 2px; }
 @keyframes wipe-bg { 0%, 100% { background: rgba(60, 190, 210, 0); } 50% { background: rgb(40, 165, 196); } }
 @keyframes rise { to { transform: translateY(calc(-100cqh - 180px)) scale(1.4); } }
 
+/* Giảm chuyển động: tắt các hiệu ứng nhấp nháy, rung, lặp vô hạn. */
 @media (prefers-reduced-motion: reduce) {
-  .btn.play, .node.current { animation: none; }
+  .btn.play, .node.current, .charge.ready, .chip.synergy, .nope, .big-stars span.on, .wipe i { animation: none; }
 }
 
 /* ── Ví có nút +, chấm báo ── */
@@ -564,4 +568,11 @@ button:focus-visible { outline: 3px solid #fff27a; outline-offset: 2px; }
 }
 @container (min-aspect-ratio: 11/10) {
   .screen.map .mapbar { max-width: 620px; }
+}
+
+/* Điện thoại xoay ngang: cột điều khiển xếp 2×2 để không tràn khung. */
+@container (min-aspect-ratio: 11/10) and (max-height: 500px) {
+  .battle > .dock { gap: 6px; }
+  .dock .controls { grid-template-columns: 1fr 1fr; gap: 9px 7px; }
+  .dock .btn.ctl { height: 64px; font-size: 13px; }
 }

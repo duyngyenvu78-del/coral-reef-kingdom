@@ -3,10 +3,7 @@
  * 4) cổng ngọc trai, 5) thủ lĩnh, 6) bọt khí.
  * Lớp tĩnh được cache offscreen theo devicePixelRatio. Màn đánh dùng battleCanvas.ts.
  */
-import {
-  anemone, brainCoral, contactShadow, CORAL, coralBranch, drawUnit, ellipse,
-  GATE_GEMS, GATE_PEARL, gloss, pearl, pearlGate, rng, rock, solid, sparkle, type Ctx, type UnitId,
-} from './reefArt.ts';
+import { anemone, brainCoral, contactShadow, CORAL, coralBranch, drawUnit, ellipse, GATE_GEMS, GATE_PEARL, gloss, pearl, pearlGate, rng, rock, solid, sparkle, type Ctx, type UnitId, reducedMotion } from './reefArt.ts';
 import { getSave, subscribeSave } from '../storage.ts';
 import { animateKingdom, paintKingdomBack, restoredOf, BUILDINGS, BUILDING_BOX } from './kingdom.ts';
 import { paintSkinned } from './skins.ts';
@@ -214,8 +211,8 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
   }
 
   const rand = rng(97);
-  const bubbles = Array.from({ length: 30 }, () => ({ x: rand(), y: rand(), r: 2 + rand() ** 3 * 11, v: 0.02 + rand() * 0.045, p: rand() * 6 }));
-  const plankton = Array.from({ length: 55 }, () => ({ x: rand(), y: rand(), z: 0.3 + rand(), p: rand() * 6 }));
+  const bubbles = Array.from({ length: reducedMotion() ? 8 : 30 }, () => ({ x: rand(), y: rand(), r: 2 + rand() ** 3 * 11, v: 0.02 + rand() * 0.045, p: rand() * 6 }));
+  const plankton = Array.from({ length: reducedMotion() ? 12 : 55 }, () => ({ x: rand(), y: rand(), z: 0.3 + rand(), p: rand() * 6 }));
   const schools = [
     { y: 0.31, v: 0.018, size: 5, n: 9, alpha: 0.42, x: 0.1 },
     { y: 0.4, v: -0.028, size: 7.5, n: 6, alpha: 0.6, x: 0.7 },

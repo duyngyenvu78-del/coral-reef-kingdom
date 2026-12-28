@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { getSave, updateSave } from '../storage.ts';
 import { detectLocale, matchNavigator } from './detectLocale.ts';
 import en, { type Key, type Messages } from './locales/en.ts';
-import { MESSAGES } from './locales/index.ts';
+import { loadMessages } from './locales/index.ts';
 import type { Locale } from './types.ts';
 
 interface I18n {
@@ -25,6 +25,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     return {
       ready: false,
       locale: s.manualLocale ?? matchNavigator(languages()) ?? ('en' as Locale),
+      messages: en as Messages,
       mode: s.localeMode,
       country: s.detectedCountry,
     };
@@ -37,14 +38,16 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     if (id !== request.current) return;
     // Tham số URL chỉ để thử: không ghi vào localStorage.
     if (found.country && !found.simulated) updateSave({ detectedCountry: found.country });
-    setState({ ready: true, locale: found.locale, mode, country: found.country || getSave().detectedCountry });
+    const messages = await loadMessages(found.locale);
+    if (id !== request.current) return;
+    setState({ ready: true, locale: found.locale, messages, mode, country: found.country || getSave().detectedCountry });
   }, []);
 
   useEffect(() => {
     void run(getSave().localeMode, window.location.search);
   }, [run]);
 
-  const messages: Messages = MESSAGES[state.locale];
+  const { messages } = state;
 
   useEffect(() => {
     if (!state.ready) return;
@@ -63,9 +66,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         return vars ? text.replace(/\{(\w+)\}/g, (m, name: string) => String(vars[name] ?? m)) : text;
       },
       choose: (locale) => {
-        request.current++;
+        const id = ++request.current;
         updateSave({ localeMode: 'manual', manualLocale: locale });
-        setState((s) => ({ ...s, ready: true, locale, mode: 'manual' }));
+        setState((s) => ({ ...s, mode: 'manual' }));
+        void loadMessages(locale).then((messages) => {
+          if (id === request.current) setState((s) => ({ ...s, ready: true, locale, messages }));
+        });
       },
       chooseAuto: () => {
         updateSave({ localeMode: 'auto', manualLocale: null });

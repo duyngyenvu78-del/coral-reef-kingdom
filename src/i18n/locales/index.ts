@@ -1,29 +1,27 @@
-import vi from './vi.ts';
-import en from './en.ts';
-import ja from './ja.ts';
-import ko from './ko.ts';
-import zhCN from './zh-CN.ts';
-import zhTW from './zh-TW.ts';
-import th from './th.ts';
-import id from './id.ts';
-import fr from './fr.ts';
-import de from './de.ts';
-import es from './es.ts';
-import pt from './pt.ts';
-import type { Messages } from './en.ts';
 import type { Locale } from '../types.ts';
+import en, { type Messages } from './en.ts';
 
-export const MESSAGES: Record<Locale, Messages> = {
-  vi,
-  en,
-  ja,
-  ko,
-  'zh-CN': zhCN,
-  'zh-TW': zhTW,
-  th,
-  id,
-  fr,
-  de,
-  es,
-  pt,
+/** Tiếng Anh nằm sẵn trong bundle (dự phòng khi mạng lỗi); 11 ngôn ngữ kia là chunk riêng. */
+const LOADERS: Record<Exclude<Locale, 'en'>, () => Promise<{ default: Messages }>> = {
+  vi: () => import('./vi.ts'),
+  ja: () => import('./ja.ts'),
+  ko: () => import('./ko.ts'),
+  'zh-CN': () => import('./zh-CN.ts'),
+  'zh-TW': () => import('./zh-TW.ts'),
+  th: () => import('./th.ts'),
+  id: () => import('./id.ts'),
+  fr: () => import('./fr.ts'),
+  de: () => import('./de.ts'),
+  es: () => import('./es.ts'),
+  pt: () => import('./pt.ts'),
 };
+
+/** Nạp bản dịch; tải lỗi thì trả tiếng Anh. */
+export async function loadMessages(locale: Locale): Promise<Messages> {
+  if (locale === 'en') return en;
+  try {
+    return (await LOADERS[locale]()).default;
+  } catch {
+    return en;
+  }
+}

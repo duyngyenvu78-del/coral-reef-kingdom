@@ -1,3 +1,5 @@
+import { getSprite } from './spriteLoader.ts';
+
 /**
  * Nghệ thuật 2.5D vẽ hoàn toàn bằng Canvas 2D: không viền mực, khối được tạo bằng
  * gradient nguồn sáng trên-trái (~40°), viền phản quang xanh ngọc và bóng tiếp xúc mềm.
@@ -582,6 +584,9 @@ function giantShell(c: Ctx, R: number) {
 /** Cổng Ngọc Trai Vương Quốc 2.5D. (0,0) = tâm thềm trên cát; rộng ~340, cao ~210. */
 export function pearlGate(c: Ctx) {
   contactShadow(c, 18, 14, 200, 46, 0.42);
+  // ảnh 3D cả cổng (tỷ lệ 2:1, chân cổng ở mép dưới)
+  const art = getSprite('props', 'pearlGate');
+  if (art) return void c.drawImage(art, -220, -190, 440, 220);
   c.save();
   c.translate(0, -40);
   giantShell(c, 122);
@@ -1057,3 +1062,6 @@ export type EnemyArt = 'crab' | 'stoneCrab' | 'swordfish' | 'jelly' | 'emperor' 
 export const ENEMY_PAINTERS: Record<EnemyArt, (c: Ctx) => void> = {
   crab, stoneCrab, swordfish, jelly, emperor, crablet: crab, hermit, hammerShark, shard, volcano, octoLord, ancient, ancient2,
 };
+
+/** Người chơi bật "Giảm chuyển động" trong hệ điều hành. */
+export const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -237,7 +237,7 @@ export function BattleScreen({ stage, resume, onPlay, onMap, onHome }: { stage: 
     let shown = '';
     let phase = b.phase;
     const frame = (ms: number) => {
-      const real = Math.min(0.1, Math.max(0, (ms - previous) / 1000));
+      const real = Math.min(0.05, Math.max(0, (ms - previous) / 1000));
       previous = ms;
       if (hitstop.left > 0) hitstop.left -= real;
       else if (!run.current.paused) {

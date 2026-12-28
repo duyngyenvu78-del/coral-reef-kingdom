@@ -121,6 +121,9 @@ export function initAudio() {
   installed = true;
   window.addEventListener('pointerdown', unlock, { capture: true });
   window.addEventListener('keydown', unlock, { capture: true });
+  // iOS Safari: sau khi khoá màn, AudioContext chỉ chạy lại trong một thao tác chạm.
+  window.addEventListener('touchend', unlock, { capture: true, passive: true });
+  window.addEventListener('pagehide', () => void ctx?.suspend().catch(() => {}));
   window.addEventListener(
     'click',
     (e) => {
@@ -129,7 +132,7 @@ export function initAudio() {
     { capture: true },
   );
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) void ctx?.suspend();
+    if (document.hidden) void ctx?.suspend().catch(() => {});
     else void ctx?.resume().catch(() => {});
     syncMusic();
   });

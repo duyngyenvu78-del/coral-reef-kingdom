@@ -5,12 +5,10 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { FitText } from '../ui/FitText.tsx';
 import { BackIcon, GearIcon, LockIcon, MissionIcon } from '../ui/icons.tsx';
 import { BUILDING_BOX, BUILDINGS, paintBuilding, restoredOf } from '../render/kingdom.ts';
-import { DailyMissionsModal } from '../ui/DailyMissionsModal.tsx';
+import { DailyMissionsModal, ShopModal, SettingsModal } from '../ui/lazy.tsx';
 import { missionDot, Wallet } from '../ui/Meta.tsx';
-import { ShopModal } from '../ui/ShopModal.tsx';
 import { contactShadow } from '../render/reefArt.ts';
 import { Thumb } from '../ui/Thumb.tsx';
-import { SettingsModal } from '../ui/SettingsModal.tsx';
 import { useSave } from '../ui/useSave.ts';
 
 const CHAPTERS = [1, 2, 3, 4, 5] as const;

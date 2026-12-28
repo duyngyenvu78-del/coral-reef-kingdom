@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { chapterOf, playableStage } from '../game/reefWaves.ts';
 import { endlessUnlocked } from '../game/rewards.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
@@ -6,12 +6,9 @@ import { SceneCanvas } from '../render/SceneCanvas.tsx';
 import { hasProgress, updateSave } from '../storage.ts';
 import { FitText } from '../ui/FitText.tsx';
 import { GearIcon, GlobeIcon, HelpIcon, MapIcon, MissionIcon, ShopIcon, SoundIcon, SquadIcon } from '../ui/icons.tsx';
-import { ArmyModal } from '../ui/ArmyModal.tsx';
-import { DailyMissionsModal } from '../ui/DailyMissionsModal.tsx';
 import { InfoModal, type Info } from '../ui/InfoModal.tsx';
+import { ArmyModal, DailyMissionsModal, ShopModal, SettingsModal, preloadModals } from '../ui/lazy.tsx';
 import { missionDot, shopDot, Wallet } from '../ui/Meta.tsx';
-import { ShopModal } from '../ui/ShopModal.tsx';
-import { SettingsModal } from '../ui/SettingsModal.tsx';
 import { useSave } from '../ui/useSave.ts';
 
 export const VERSION = 'v0.1';
@@ -27,6 +24,7 @@ export function TitleScreen({ onPlay, onMap, onReplay }: { onPlay: (stage: strin
   const current = active?.stageId ?? (endlessUnlocked(save) ? 'endless' : playableStage(save.unlockedStage));
   const chapter = chapterOf(current);
   const close = () => setModal(null);
+  useEffect(preloadModals, []);
 
   return (
     <main className="screen title">

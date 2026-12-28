@@ -2,7 +2,7 @@
 import type { BoardSkin, FxSkin, ItemId, UnitSkin } from '../game/shopCatalog.ts';
 import { contactShadow, ellipse, gloss, paintUnit, pearl, pedestal, PEARL_BASE, rng, solid, sparkle, tierBack, tierFront, UNIT_TOP, type Ctx, type Tone, type UnitBase, type UnitId } from './reefArt.ts';
 import { paintTerrace } from './diorama.ts';
-import { getSprite } from './spriteLoader.ts';
+import { getSprite, unitArt } from './spriteLoader.ts';
 
 const TAU = Math.PI * 2;
 
@@ -84,8 +84,7 @@ const TINTS: Partial<Record<UnitSkin, [number, string][]>> = {
 let buffer: HTMLCanvasElement | null = null;
 
 /** Thân quân (đã đổi màu nếu có skin), vẽ trong hệ toạ độ hộp 100×100 hiện hành. */
-function body(c: Ctx, id: UnitId, t: number, skin: UnitSkin) {
-  const webp = getSprite('units', id);
+function body(c: Ctx, id: UnitId, t: number, webp: HTMLImageElement | undefined, skin: UnitSkin) {
   const draw = (k: Ctx) => (webp ? k.drawImage(webp, -50, -100, 100, 100) : paintUnit(k, id, t));
   const tint = TINTS[skin];
   if (!tint) return void draw(c);
@@ -121,7 +120,9 @@ function flower(c: Ctx, x: number, y: number, r: number, tone: Tone) {
 }
 
 /** Quân kèm skin: hào quang sau lưng, thân đổi màu, phụ kiện phía trước. */
-export function paintSkinned(c: Ctx, id: UnitId, t: number, skin: UnitSkin) {
+export function paintSkinned(c: Ctx, id: UnitId, t: number, skin: UnitSkin, tier = 0) {
+  const art = unitArt(id, tier, skin);
+  if (art?.ownSkin) return void c.drawImage(art.img, -50, -100, 100, 100);
   const top = UNIT_TOP[id];
   if (skin === 'solar') {
     c.save();
@@ -137,7 +138,7 @@ export function paintSkinned(c: Ctx, id: UnitId, t: number, skin: UnitSkin) {
     }
     c.restore();
   }
-  body(c, id, t, skin);
+  body(c, id, t, art?.img, skin);
   if (skin === 'amber') {
     for (const [x, y, r] of [[-30, -34, 7], [31, -30, 6], [0, -12, 7]]) {
       solid(c, ellipse(x, y, r, r * 1.15), ['#fff3c0', '#ff9f1c', '#8f3f06'], [x - r, y - r, r * 2, r * 2], 1.5);
@@ -177,9 +178,10 @@ export function unitCard(c: Ctx, x: number, y: number, s: number, id: UnitId, ti
   const k = (s / 100) * (0.64 + tier * 0.022);
   c.translate(0, s * 0.02);
   c.scale(k, k);
-  tierBack(c, tier);
-  paintSkinned(c, id, 0.6, skin);
-  tierFront(c, tier, UNIT_TOP[id]);
+  const own = unitArt(id, tier, skin)?.ownTier;
+  if (!own) tierBack(c, tier);
+  paintSkinned(c, id, 0.6, skin, tier);
+  if (!own) tierFront(c, tier, UNIT_TOP[id]);
   c.restore();
 }
 
@@ -287,6 +289,11 @@ export function paintItem(c: Ctx, item: ItemId | 'chest' | 'pearls' | 'shells', 
   c.translate(x, y);
   c.scale(s / 100, s / 100);
   contactShadow(c, 6, 40, 40, 11, 0.4);
+  const art = getSprite('props', item);
+  if (art) {
+    c.drawImage(art, -50, -50, 100, 100);
+    return void c.restore();
+  }
   const box = (bx: number, by: number, w: number, h: number, r: number, tone: Tone, rim = 3) =>
     solid(c, (k) => { k.beginPath(); k.roundRect(bx, by, w, h, r); }, tone, [bx, by, w, h], rim);
   if (item === 'hammer') {

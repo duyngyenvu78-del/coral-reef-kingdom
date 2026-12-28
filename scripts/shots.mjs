@@ -228,6 +228,7 @@ await run(OUT, async ({ base, send, evaluate, waitFor, tap, click, shot, step, r
   await step('FTUE: nút × tắt ngay; "Xem lại hướng dẫn" mở lại 1-1', async () => {
     await open('?country=VN&debug=1', 390, 844, vets);
     await click('[aria-label="Cài đặt"]');
+    await waitFor(`document.querySelector('.modal-body .btn.wide')`);
     await evaluate(`[...document.querySelectorAll('.modal-body .btn.wide')][0].click()`);
     await waitFor(`document.querySelector('.ftue')`);
     await click('.ftue-skip');

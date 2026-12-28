@@ -88,7 +88,7 @@ export async function run(shotsDir, body) {
   try {
     server = await within(preview({ preview: { port: 4329, strictPort: false, host: '127.0.0.1' }, logLevel: 'silent' }), 'preview');
     const base = `http://127.0.0.1:${server.httpServer.address().port}/`;
-    chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${tmp}`, `--disk-cache-dir=${tmp}/cache`, '--no-first-run', '--mute-audio', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
+    chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${tmp}`, `--disk-cache-dir=${tmp}/cache`, '--no-first-run', '--mute-audio', process.env.CRK_GPU ? '--enable-gpu' : '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
     const portFile = join(tmp, 'DevToolsActivePort');
     for (let i = 0; i < 200 && !existsSync(portFile); i++) await sleep(100);
     await sleep(200);

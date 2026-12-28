@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "i18n": "node scripts/check-i18n.mjs",
     "test:locale": "node scripts/test-locale.mjs",
+    "test:storage": "node scripts/test-storage.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "shots": "node scripts/shots.mjs"

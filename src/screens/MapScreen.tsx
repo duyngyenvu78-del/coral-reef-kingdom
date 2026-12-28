@@ -6,7 +6,7 @@ import { endlessUnlocked } from '../game/rewards.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { SCREEN, useBack } from '../ui/back.ts';
 import { FitText } from '../ui/FitText.tsx';
-import { BackIcon, GearIcon, LockIcon, MissionIcon } from '../ui/icons.tsx';
+import { BackIcon, GearIcon, LockIcon, MissionIcon, TempleIcon } from '../ui/icons.tsx';
 import { BUILDING_BOX, BUILDINGS, paintBuilding, restoredOf } from '../render/kingdom.ts';
 import { DailyMissionsModal, ShopModal, SettingsModal } from '../ui/lazy.tsx';
 import { missionDot, Wallet } from '../ui/Meta.tsx';
@@ -28,6 +28,7 @@ export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; on
   const save = useSave();
   const [modal, setModal] = useState<'settings' | 'shop' | 'missions' | null>(null);
   const restored = restoredOf(save.chapterClearCount, save.stars);
+  const built = restored.filter(Boolean).length;
   const current = useRef<HTMLButtonElement>(null);
   const unlocked = stageOrder(save.unlockedStage);
   const abyss = endlessUnlocked(save);
@@ -37,7 +38,6 @@ export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; on
 
   const home = latest === 'endless' ? ABYSS : chapterOf(latest);
   const voyage = useRef<HTMLDivElement>(null);
-  const nav = useRef<HTMLElement>(null);
   const [seen, setSeen] = useState(home);
 
   const jump = (n: number, smooth = true) => document.getElementById(`chapter-${n}`)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
@@ -45,19 +45,17 @@ export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; on
   const onScroll = () => {
     const box = voyage.current!.getBoundingClientRect();
     const hit = [...voyage.current!.children].find((el) => el.getBoundingClientRect().bottom > box.top + Math.min(90, box.height / 3));
-    if (hit) setSeen(Number(hit.id.split('-')[1]));
+    if (!hit) return;
+    // Hai cột (iPad) hay cuối danh sách: chương đang chọn còn hiện trọn thì giữ nguyên.
+    setSeen((n) => {
+      const picked = document.getElementById(`chapter-${n}`)!.getBoundingClientRect();
+      return picked.top >= box.top - 4 && picked.bottom <= box.bottom + 4 ? n : Number(hit.id.split('-')[1]);
+    });
   };
   useEffect(() => {
     jump(home, false);
     current.current?.scrollIntoView({ block: 'nearest' });
   }, []);
-  // Chỉ cuộn ngang thanh số, không kéo theo cả trang.
-  useEffect(() => {
-    const row = nav.current!;
-    const dot = row.querySelector<HTMLElement>(`[data-chapter="${seen}"]`);
-    if (dot) row.scrollTo({ left: dot.offsetLeft - (row.clientWidth - dot.offsetWidth) / 2, behavior: 'smooth' });
-  }, [seen]);
-
   return (
     <main className="screen map">
       <header className="topbar">
@@ -67,6 +65,10 @@ export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; on
         <h1 className="screen-title">
           <FitText text={t('map.title')} />
         </h1>
+        <button className="btn icon coral" data-nav="missions" aria-label={t('mission.title')} onClick={() => setModal('missions')}>
+          <MissionIcon />
+          {missionDot(save) && <i className="dot-badge" />}
+        </button>
         <button className="btn icon glass" aria-label={t('btn.settings')} onClick={() => setModal('settings')}>
           <GearIcon />
         </button>
@@ -74,36 +76,32 @@ export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; on
 
       <div className="mapbar">
         <Wallet save={save} onAdd={() => setModal('shop')} />
-        <span className="restored" aria-label={t('kingdom.restored', { n: restored.filter(Boolean).length })}>
-          {restored.map((on, i) => (
-            <i key={i} className={on ? 'on' : ''} />
-          ))}
+        {/* Công trình Vương Quốc đã phục hồi (chỉ chương 1–5 có công trình), không phải tiến độ chương. */}
+        <span className="rebuilt" role="img" aria-label={t('kingdom.restored', { n: built })} title={t('kingdom.restored', { n: built })}>
+          <TempleIcon />
+          <b>
+            {built}/{BUILDINGS.length}
+          </b>
         </span>
-        <button className="btn icon coral" data-nav="missions" aria-label={t('mission.title')} onClick={() => setModal('missions')}>
-          <MissionIcon />
-          {missionDot(save) && <i className="dot-badge" />}
-        </button>
-      </div>
-
-      <div className="jumpbar">
-        <nav className="jump" ref={nav}>
-          {[...CHAPTERS, ABYSS].map((n) => (
-            <button
-              key={n}
-              data-chapter={n}
-              className={`dot theme-${n === ABYSS ? 'abyss' : n} ${seen === n ? 'on' : ''}`}
-              aria-current={seen === n}
-              aria-label={n === ABYSS ? t('chapter.endless') : t('chapter.label', { n })}
-              onClick={() => (setSeen(n), jump(n))}
-            >
-              {n === ABYSS ? '∞' : n}
-            </button>
-          ))}
-        </nav>
         <button className="btn icon glass" data-act="here" aria-label={t('map.current')} title={t('map.current')} onClick={() => (setSeen(home), jump(home))}>
           ◎
         </button>
       </div>
+
+      <nav className="jump">
+        {[...CHAPTERS, ABYSS].map((n) => (
+          <button
+            key={n}
+            data-chapter={n}
+            className={`dot theme-${n === ABYSS ? 'abyss' : n} ${seen === n ? 'on' : ''}`}
+            aria-current={seen === n}
+            aria-label={n === ABYSS ? t('chapter.endless') : t('chapter.label', { n })}
+            onClick={() => (setSeen(n), jump(n))}
+          >
+            {n === ABYSS ? '∞' : n}
+          </button>
+        ))}
+      </nav>
 
       <div className="voyage" ref={voyage} onScroll={onScroll}>
         {CHAPTERS.map((chapter) => {

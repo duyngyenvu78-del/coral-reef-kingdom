@@ -47,6 +47,11 @@ export const LockIcon = () => (
     <path d="M8 11V8a4 4 0 0 1 8 0v3" />
   </Icon>
 );
+export const TempleIcon = () => (
+  <Icon>
+    <path d="M3 9l9-6 9 6zM6 10v8m6-8v8m6-8v8M3 21h18" />
+  </Icon>
+);
 export const MapIcon = () => (
   <Icon>
     <path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14m6-12v14" />

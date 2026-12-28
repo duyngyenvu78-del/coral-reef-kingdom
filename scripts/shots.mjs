@@ -567,7 +567,7 @@ await run(OUT, async ({ base, send, evaluate, waitFor, tap, click, shot, step, r
     await sleep(700);
     await layout();
     await shot('390-map-full');
-    await click('.jump .theme-6');
+    await click('.jump .theme-abyss');
     await sleep(900);
     await shot('390-map-abyss');
     await layout();

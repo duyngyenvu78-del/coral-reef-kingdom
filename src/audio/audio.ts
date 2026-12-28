@@ -24,7 +24,8 @@ function tone(out: AudioNode, from: number, to: number, start: number, length: n
 const NOTES = [261.6, 329.6, 392, 440, 523.3, 440, 392, 329.6];
 
 function playBar() {
-  if (!ctx || !musicGain) return;
+  // iOS ngắt âm (cuộc gọi, Siri): đồng hồ đứng yên, đừng xếp chồng nốt.
+  if (!ctx || !musicGain || (ctx.state as string) === 'interrupted') return;
   const t = ctx.currentTime + 0.05;
   const root = [130.8, 110, 87.3, 98][step % 4];
   tone(musicGain, root, root, t, 3.2, 0.05, 'triangle');

@@ -1,6 +1,9 @@
 import type { DailyMissions, MissionId } from './game/missions.ts';
 import { ITEM_IDS, MAX_LEVEL, isFreeSkin, skinById, type BoardSkin, type FxSkin, type ItemId, type SkinKind, type UnitSkin } from './game/shopCatalog.ts';
 import { FINAL_STAGE, levelById, nextStage } from './game/reefWaves.ts';
+import { STARTERS } from './game/reefUnits.ts';
+import { cleanLoadout } from './game/squad.ts';
+import type { UnitKind } from './game/reefTypes.ts';
 import { isActiveBattle, type ActiveBattle } from './game/snapshot.ts';
 import { isLocale, type Locale } from './i18n/types.ts';
 
@@ -22,6 +25,8 @@ export interface Save {
   abyssUnlocked: boolean;
   chapterClearCount: Record<string, number>;
   unitUpgrades: Record<string, number>;
+  /** 4 quân mang ra trận, theo thứ tự ô. */
+  loadout: UnitKind[];
   consumables: Record<ItemId, number>;
   ownedSkinIds: string[];
   equippedBoardSkin: BoardSkin;
@@ -57,6 +62,7 @@ export const defaultSave = (): Save => ({
   abyssUnlocked: false,
   chapterClearCount: {},
   unitUpgrades: {},
+  loadout: [...STARTERS],
   consumables: { hammer: 0, star: 0, charge: 0, shield: 0 },
   ownedSkinIds: [],
   equippedBoardSkin: 'sunrise',
@@ -132,6 +138,7 @@ export function sanitize(raw: unknown): Save {
     abyssUnlocked: flag(s.abyssUnlocked, false) || !!stars[FINAL_STAGE] || (count(s.version, 0) < 5 && (!!stars['5-5'] || count(s.bestEndlessWave, 0) > 0)),
     chapterClearCount: counts(s.chapterClearCount),
     unitUpgrades: counts(s.unitUpgrades, MAX_LEVEL),
+    loadout: cleanLoadout(s.loadout, { stars, chapterClearCount: counts(s.chapterClearCount) }),
     consumables: Object.fromEntries(ITEM_IDS.map((id) => [id, count(consumables[id], 0)])) as Save['consumables'],
     ownedSkinIds: owned,
     equippedBoardSkin: equipped(s.equippedBoardSkin, 'board', owned, d.equippedBoardSkin),

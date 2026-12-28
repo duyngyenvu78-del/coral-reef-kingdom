@@ -154,5 +154,49 @@ await test('10 công trình · save cũ mới phục hồi 1–2, hoặc đã xo
   assert.equal(restoredOf(done.chapterClearCount, done.stars).filter(Boolean).length, 10);
 });
 
+const { UNIT_KINDS, STARTERS } = await import('../src/game/reefUnits.ts');
+const { unitUnlocked, rosterOf, equip } = await import('../src/game/squad.ts');
+const { upgrade } = await import('../src/game/economy.ts');
+const opened = (s) => UNIT_KINDS.filter((k) => unitUnlocked(s, k));
+await test('10 quân · save cũ giữ cấp/ngọc/sò, đội hình mặc định là 4 con gốc', async () => {
+  const old = { ...v4, version: 5, unlockedStage: '3-2', stars: without(...LEVELS.slice(11).map((l) => l.id)), chapterClearCount: { 1: 1, 2: 1 } };
+  const s = (await fresh(old)).getSave();
+  keeps(s, old);
+  assert.deepEqual([UNIT_KINDS.length, s.loadout, rosterOf(s)], [10, STARTERS, null]);
+  assert.deepEqual(opened(s), [...STARTERS, 'anemone']);
+});
+await test('10 quân · save đã qua chương nào thì mở luôn quân của chương đó', async () => {
+  const s = (await fresh({ version: 5, stars: Object.fromEntries(LEVELS.slice(0, 35).map((l) => [l.id, 1])) })).getSave();
+  assert.deepEqual(opened(s), [...STARTERS, 'anemone', 'puffer', 'starfish', 'nautilus']);
+});
+await test('10 quân · đội hình lưu lại được; quân chưa mở, trùng, thiếu đều bù đủ 4', async () => {
+  const cleared = { version: 5, chapterClearCount: { 2: 1 }, stars: {} };
+  const mine = ['anemone', 'lobster', 'octopus', 'seahorse'];
+  const { getSave, updateSave } = await fresh({ ...cleared, loadout: mine });
+  assert.deepEqual(rosterOf(getSave()), mine);
+  updateSave({ loadout: equip(getSave().loadout, 0, 'lobster') });
+  const again = await import(`../src/storage.ts?${++loads}`);
+  assert.deepEqual(again.getSave().loadout, ['lobster', 'anemone', 'octopus', 'seahorse']);
+  for (const bad of [['nautilus', 'turtle'], ['turtle', 'turtle', 'x', 1], [], 'x', null]) {
+    const loaded = (await fresh({ ...cleared, loadout: bad })).getSave().loadout;
+    assert.equal(new Set(loaded).size, 4, JSON.stringify(bad));
+    assert.ok(!loaded.includes('nautilus'));
+  }
+});
+await test('10 quân · không nâng cấp được quân chưa mở; trận dở giữ đúng đội hình', async () => {
+  const s = (await fresh({ version: 5, pearls: 9999, shells: 999 })).getSave();
+  assert.equal(upgrade(s, 'mantis'), null);
+  const { restore } = await import('../src/game/snapshot.ts');
+  const roster = ['anemone', 'puffer', 'mantis', 'nautilus'];
+  const b = createBattle(levelById('6-1'), 3, false, undefined, roster);
+  b.pearls = 500;
+  for (let i = 0; i < 8; i++) summon(b);
+  assert.ok(b.cells.every((c) => !c.unit || roster.includes(c.unit.kind)));
+  assert.deepEqual(restore(JSON.parse(JSON.stringify(snapshot(b)))).roster, roster);
+  const old = snapshot(createBattle(levelById('3-2'), 7));
+  delete old.rest.roster;
+  assert.equal(restore(old).roster, null);
+});
+
 console.log(failed ? `\n${failed} FAIL` : '\nTất cả PASS');
 process.exit(failed ? 1 : 0);

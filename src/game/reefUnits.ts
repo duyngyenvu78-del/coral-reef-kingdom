@@ -1,6 +1,12 @@
 import type { EnemyKind, Tier, UnitKind } from './reefTypes.ts';
 
-export const UNIT_KINDS: UnitKind[] = ['turtle', 'lobster', 'octopus', 'seahorse'];
+/** Bốn thủ lĩnh gốc: có sẵn và là đội hình mặc định. */
+export const STARTERS: UnitKind[] = ['turtle', 'lobster', 'octopus', 'seahorse'];
+export const UNIT_KINDS: UnitKind[] = [...STARTERS, 'anemone', 'puffer', 'starfish', 'mantis', 'lionfish', 'nautilus'];
+export const SQUAD_SIZE = 4;
+
+/** Thắng màn Boss của chương này thì mở quân. Mỗi con mở ngay trước chương cần nó nhất. */
+export const UNLOCK_CHAPTER: Partial<Record<UnitKind, number>> = { anemone: 2, starfish: 4, puffer: 6, nautilus: 7, lionfish: 8, mantis: 9 };
 
 /** Mỗi cấp mạnh hơn hai lần cấp trước, để ghép luôn có lợi. */
 export const TIER_POWER: Record<Tier, number> = { 1: 1, 2: 2.6, 3: 6.6, 4: 16, 5: 38 };
@@ -18,7 +24,21 @@ export const UNIT_SPECS: Record<UnitKind, UnitSpec> = {
   lobster: { hp: 140, damage: 24, interval: 1.0, range: 1.5, armor: 0.1 },
   octopus: { hp: 90, damage: 11, interval: 1.6, range: 4.6, armor: 0 },
   seahorse: { hp: 80, damage: 13, interval: 1.35, range: 9, armor: 0 },
+  // Hải Quỳ: `damage` là gai chích; lượng hồi tính theo máu tối đa đồng đội (HEAL_SHARE).
+  anemone: { hp: 130, damage: 15, interval: 1.8, range: 2.6, armor: 0 },
+  puffer: { hp: 185, damage: 11, interval: 1.4, range: 1.35, armor: 0.2 },
+  starfish: { hp: 85, damage: 11, interval: 1.3, range: 4.4, armor: 0 },
+  mantis: { hp: 120, damage: 10, interval: 0.45, range: 1.8, armor: 0.1 },
+  lionfish: { hp: 100, damage: 15, interval: 1.3, range: 3.6, armor: 0 },
+  nautilus: { hp: 80, damage: 26, interval: 2.7, range: 9, armor: 0 },
 };
+
+/** Hải Quỳ: phần máu tối đa hồi mỗi nhịp ở C1 (mỗi cấp +2%). */
+export const HEAL_SHARE = 0.15;
+/** Cá Mao Tiên: đồng đội kề bên đánh nhanh hơn và tỉnh choáng nhanh gấp đôi. */
+export const AURA_HASTE = 0.25;
+/** Ốc Anh Vũ đánh Boss mạnh hơn. */
+export const CANNON_BOSS = 1.3;
 
 export interface EnemySpec {
   hp: number;

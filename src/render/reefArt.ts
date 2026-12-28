@@ -1,3 +1,4 @@
+import type { UnitKind } from '../game/reefTypes.ts';
 import { getSprite } from './spriteLoader.ts';
 
 /**
@@ -10,8 +11,9 @@ type Pt = [number, number];
 /** [vùng sáng, màu gốc, vùng tối] */
 export type Tone = readonly [string, string, string];
 
+/** Bốn thủ lĩnh gốc: đứng ở màn chính và làm mẫu xem trước skin trong Shop. */
 export const UNIT_IDS = ['turtle', 'lobster', 'octopus', 'seahorse'] as const;
-export type UnitId = (typeof UNIT_IDS)[number];
+export type UnitId = UnitKind;
 
 const TAU = Math.PI * 2;
 export const RIM = 'rgba(140,255,240,.55)';
@@ -338,14 +340,193 @@ function seahorse(c: Ctx, t: number) {
   c.fill();
 }
 
-const PAINTERS: Record<UnitId, (c: Ctx, t: number) => void> = { turtle, lobster, octopus, seahorse };
+// ───────────────────────── Sáu quân mở theo chương ─────────────────────────
+
+/** Hải Quỳ Ngọc Hồng: thân cốc, chùm xúc tu đầu ngọc, búp ngọc trai. */
+function anemoneUnit(c: Ctx, t: number) {
+  const skin: Tone = ['#ffe6f2', '#ff9cc8', '#b0427f'];
+  const tip: Tone = ['#ffffff', '#ffd0e8', '#e0679f'];
+  const arms = [[-38, -52], [-30, -70], [-16, -79], [0, -83], [16, -79], [30, -70], [38, -52]];
+  arms.forEach(([x, y], i) => {
+    const sway = Math.sin(t * 2.2 + i * 0.9) * 3;
+    solid(c, taper([[x * 0.35, -34], [x * 0.8, (y - 34) / 2], [x + sway, y]], 13, 8), skin, [x - 10, y - 4, 20, -y - 26], 2);
+    solid(c, ellipse(x + sway, y, 5.5, 5.5), tip, [x + sway - 6, y - 6, 12, 12], 1);
+  });
+  // đế bám
+  solid(c, ellipse(0, -5, 31, 8), ['#ffd9ea', '#e47fae', '#7d2f63'], [-31, -13, 62, 16]);
+  const body: Path = (k) => {
+    k.beginPath();
+    k.moveTo(-27, -48);
+    k.bezierCurveTo(-30, -20, -22, -4, 0, -4);
+    k.bezierCurveTo(22, -4, 30, -20, 27, -48);
+    k.quadraticCurveTo(0, -36, -27, -48);
+  };
+  solid(c, body, skin, [-29, -50, 58, 46], 4);
+  gloss(c, -14, -32, 6, 9);
+  face(c, 0, -27, 10, 6, t);
+  pearl(c, 0, -49, 7);
+  sparkle(c, 31, -76 + Math.sin(t * 3) * 2, 6, 0.95);
+}
+
+/** Cá Nóc Băng Gai: cầu băng tuyết, gai pha lê toả quanh. */
+function puffer(c: Ctx, t: number) {
+  const ice: Tone = ['#ffffff', '#9fdcf4', '#2f6f9e'];
+  const puff = 1 + Math.sin(t * 2.4) * 0.025;
+  c.save();
+  c.translate(0, -38);
+  c.scale(puff, puff);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU - Math.PI / 2;
+    const at = (d: number, off: number): Pt => [Math.cos(a + off) * d, Math.sin(a + off) * d * 0.95];
+    solid(c, (k) => { k.beginPath(); k.moveTo(...at(28, -0.2)); k.lineTo(...at(47, 0)); k.lineTo(...at(28, 0.2)); k.closePath(); }, ['#ffffff', '#cdf3ff', '#4a93c4'], [Math.cos(a) * 36 - 11, Math.sin(a) * 34 - 11, 22, 22], 1);
+  }
+  for (const s of [-1, 1]) solid(c, ellipse(s * 34, 8, 11, 7, s * 0.5 + Math.sin(t * 6) * 0.2 * s), ice, [s * 34 - 11, 1, 22, 14], 1.5);
+  solid(c, ellipse(0, 0, 34, 32), ice, [-34, -32, 68, 64], 5);
+  solid(c, ellipse(0, 14, 23, 15), ['#ffffff', '#f2fbff', '#a8cfe4'], [-23, -1, 46, 30], 0);
+  gloss(c, -15, -19, 11, 6);
+  face(c, 0, -6, 12, 7, t);
+  c.restore();
+  sparkle(c, -30, -74, 5, 0.9);
+}
+
+/** Sao Biển Tinh Hỏa: sao năm cánh bo tròn màu san hô, đốm lửa. */
+function starfish(c: Ctx, t: number) {
+  const coral: Tone = ['#ffe0b8', '#ff8a4c', '#b33a2a'];
+  const spin = Math.sin(t * 1.8) * 0.07;
+  const star: Path = (k) => {
+    const at = (i: number): Pt => {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5 + spin;
+      const d = i % 2 ? 23 : 47;
+      return [Math.cos(a) * d, -42 + Math.sin(a) * d * 0.94];
+    };
+    k.beginPath();
+    k.moveTo(...at(1));
+    for (let i = 2; i <= 10; i += 2) k.bezierCurveTo(...at(i), ...at(i), ...at(i + 1));
+    k.closePath();
+  };
+  solid(c, star, coral, [-46, -88, 92, 90], 5);
+  gloss(c, -12, -60, 8, 5);
+  for (const [x, y] of [[0, -74], [0, -66], [-33, -52], [33, -52], [-22, -16], [22, -16]]) pearl(c, x, y, 2.8);
+  face(c, 0, -46, 10, 6.4, t);
+  for (const [x, y, s] of [[34, -76, 9], [-37, -74, 6]]) {
+    const flick = Math.sin(t * 5 + x) * 2;
+    solid(c, (k) => { k.beginPath(); k.moveTo(x, y - s * 1.6 - flick); k.bezierCurveTo(x + s * 1.3, y - s * 0.2, x + s * 0.7, y + s * 0.7, x, y + s * 0.7); k.bezierCurveTo(x - s * 0.7, y + s * 0.7, x - s * 1.3, y - s * 0.2, x, y - s * 1.6 - flick); }, ['#fffbe0', '#ffc22e', '#e0561a'], [x - s, y - s * 1.6, s * 2, s * 2.3], 0);
+  }
+}
+
+/** Tôm Tít Tia Chớp: đốt giáp xanh điện ánh bạc, mắt cuống, hai càng chuỳ. */
+function mantisShrimp(c: Ctx, t: number) {
+  const blue: Tone = ['#d8f4ff', '#2f9be8', '#14417f'];
+  const silver: Tone = ['#ffffff', '#c4d8ea', '#56708f'];
+  const jab = Math.max(0, Math.sin(t * 5)) * 3;
+  for (const side of [-1, 0, 1]) solid(c, ellipse(side * 13, -6, 8, 11, side * -0.7), side ? silver : blue, [side * 13 - 9, -17, 18, 22], 2);
+  solid(c, ellipse(0, -16, 18, 11), blue, [-18, -27, 36, 22]);
+  solid(c, ellipse(0, -27, 21, 12), silver, [-21, -39, 42, 24]);
+  solid(c, ellipse(0, -43, 24, 20), blue, [-24, -63, 48, 40], 4);
+  gloss(c, -10, -55, 9, 4);
+  c.lineCap = 'round';
+  c.strokeStyle = '#9fe6ff';
+  for (const side of [-1, 1]) {
+    c.lineWidth = 2.4;
+    c.beginPath();
+    c.moveTo(side * 6, -60);
+    c.quadraticCurveTo(side * 26, -92, side * 44, -74 + Math.sin(t * 3 + side) * 3);
+    c.stroke();
+    solid(c, taper([[side * 9, -56], [side * 13, -68]], 7, 6), silver, [side * 11 - 6, -72, 12, 18], 1);
+    eye(c, side * 14, -70, 8, t % 3.9 > 3.75 ? 0.15 : 1);
+    // càng chuỳ
+    solid(c, taper([[side * 18, -34], [side * 40, -28], [side * 34, -16 - jab]], 10, 8), silver, [side * 30 - 16, -38, 32, 26], 1.5);
+    solid(c, ellipse(side * 32, -13 - jab, 11, 10), ['#ffffff', '#57d6ff', '#1b5fb0'], [side * 32 - 11, -23 - jab, 22, 20], 3);
+  }
+  c.fillStyle = '#10335f';
+  c.beginPath();
+  c.moveTo(-6, -40);
+  c.quadraticCurveTo(0, -31, 6, -40);
+  c.quadraticCurveTo(0, -37, -6, -40);
+  c.fill();
+  solid(c, (k) => { k.beginPath(); k.moveTo(3, -31); k.lineTo(-7, -17); k.lineTo(-1, -17); k.lineTo(-4, -6); k.lineTo(8, -21); k.lineTo(2, -21); k.closePath(); }, ['#fffde0', '#ffe04a', '#e08a0c'], [-7, -31, 15, 25], 0);
+}
+
+/** Cá Mao Tiên Từ Trường: vây tia xoè phát sáng màu chàm, thân sọc. */
+function lionfish(c: Ctx, t: number) {
+  const indigo: Tone = ['#d8d4ff', '#6258d8', '#241c6e'];
+  for (let i = 0; i < 9; i++) {
+    const a = Math.PI * (0.86 + (i / 8) * 1.28);
+    const sway = Math.sin(t * 2.4 + i) * 0.04;
+    const x = Math.cos(a + sway) * 47;
+    const y = -40 + Math.sin(a + sway) * 47;
+    solid(c, taper([[x * 0.3, -40 + (y + 40) * 0.3], [x, y]], 12, 3), ['#e6fdff', '#7a8cff', '#33248c'], [Math.min(0, x) - 4, Math.min(-40, y) - 4, Math.abs(x) + 8, Math.abs(y + 40) + 8], 1);
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.fillStyle = 'rgba(110,255,240,.8)';
+    ellipse(x, y, 3, 3)(c);
+    c.fill();
+    c.restore();
+  }
+  for (const s of [-1, 1]) solid(c, ellipse(s * 29, -17, 13, 8, s * 0.6 + Math.sin(t * 5) * 0.15 * s), ['#e6fdff', '#57c8e8', '#1f4f9a'], [s * 29 - 13, -25, 26, 16], 1.5);
+  solid(c, ellipse(0, -6, 12, 7), indigo, [-12, -13, 24, 14], 1.5);
+  const body = ellipse(0, -37, 29, 28);
+  solid(c, body, indigo, [-29, -65, 58, 56], 4.5);
+  c.save();
+  body(c);
+  c.clip();
+  c.strokeStyle = 'rgba(160,255,245,.6)';
+  c.lineWidth = 3.5;
+  for (const x of [-22, 22]) {
+    c.beginPath();
+    c.ellipse(x * 1.5, -37, 17, 34, 0, 0, TAU);
+    c.stroke();
+  }
+  c.restore();
+  gloss(c, -12, -54, 9, 5);
+  face(c, 0, -40, 11, 6.6, t);
+  pearl(c, 0, -60, 4);
+}
+
+/** Ốc Anh Vũ Pháo Ngọc: vỏ xoắn trắng kem viền vàng, nòng pháo ngọc. */
+function nautilus(c: Ctx, t: number) {
+  const cream: Tone = ['#fffef4', '#f6e3c0', '#a98a5c'];
+  const gold: Tone = ['#fff6c4', '#ffc247', '#a85f14'];
+  const shell = ellipse(-6, -46, 36, 34);
+  solid(c, shell, cream, [-42, -80, 72, 68], 5);
+  c.save();
+  shell(c);
+  c.clip();
+  c.strokeStyle = '#d98b45';
+  c.lineWidth = 5;
+  c.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    const a = -2.9 + i * 0.55;
+    c.beginPath();
+    c.moveTo(-6, -46);
+    c.quadraticCurveTo(-6 + Math.cos(a - 0.35) * 24, -46 + Math.sin(a - 0.35) * 24, -6 + Math.cos(a) * 42, -46 + Math.sin(a) * 40);
+    c.stroke();
+  }
+  c.restore();
+  solid(c, ellipse(-8, -47, 9, 9), gold, [-17, -56, 18, 18], 2);
+  // nòng pháo chếch lên phải
+  const kick = Math.max(0, Math.sin(t * 2.2)) * 2;
+  c.save();
+  c.translate(17 - kick, -52 + kick);
+  c.rotate(-0.55);
+  solid(c, (k) => { k.beginPath(); k.roundRect(0, -10, 28, 20, 6); }, cream, [0, -10, 28, 20], 2);
+  solid(c, (k) => { k.beginPath(); k.roundRect(24, -13, 9, 26, 4); }, gold, [24, -13, 9, 26], 1.5);
+  pearl(c, 38, 0, 7);
+  c.restore();
+  // xúc tu + đầu
+  for (const x of [-16, -5, 7, 18]) solid(c, taper([[x * 0.6 + 6, -20], [x + 6, -8], [x * 1.3 + 6, -3 + Math.sin(t * 3 + x) * 2]], 9, 4), ['#fff0e0', '#ffb89a', '#b8604a'], [x - 8, -22, 30, 22], 0);
+  solid(c, ellipse(7, -27, 23, 18), ['#fff6ec', '#ffcdb0', '#b5705a'], [-16, -45, 46, 36], 3.5);
+  face(c, 7, -30, 9, 5.8, t);
+}
+
+const PAINTERS: Record<UnitId, (c: Ctx, t: number) => void> = { turtle, lobster, octopus, seahorse, anemone: anemoneUnit, puffer, starfish, mantis: mantisShrimp, lionfish, nautilus };
 
 /** Dáng tĩnh trong hộp 100×100 (đáy tại y=0), dùng để cache sprite trên bàn chiến đấu. */
 export const paintUnit = (c: Ctx, id: UnitId, t: number) => PAINTERS[id](c, t);
 
 /** Vẽ một thủ lĩnh, đáy tại (x, y), rộng cỡ `size`; có nhịp thở và bơi nhún. */
 export function drawUnit(c: Ctx, id: UnitId, x: number, y: number, size: number, t: number, sprite?: HTMLImageElement, custom?: (c: Ctx, t: number) => void) {
-  const phase = UNIT_IDS.indexOf(id) * 1.7;
+  const phase = Math.max(0, (UNIT_IDS as readonly UnitId[]).indexOf(id)) * 1.7;
   const bob = Math.sin(t * 1.8 + phase);
   const breathe = Math.sin(t * 2.6 + phase) * 0.022;
   const lift = (bob + 1) * size * 0.028;
@@ -648,7 +829,7 @@ export interface UnitBase {
 export const PEARL_BASE: UnitBase = { top: ['#ffffff', '#e6f0e4', '#92b4aa'], side: ['#a9cdc2', '#e2f2ea', '#46727a'], ring: 'rgba(255,255,255,.9)' };
 
 /** Đỉnh đầu từng quân trong hộp 100×100, để đội vương miện đúng chỗ. */
-export const UNIT_TOP: Record<UnitId, number> = { turtle: -74, lobster: -66, octopus: -80, seahorse: -88 };
+export const UNIT_TOP: Record<UnitId, number> = { turtle: -74, lobster: -66, octopus: -80, seahorse: -88, anemone: -80, puffer: -76, starfish: -84, mantis: -76, lionfish: -82, nautilus: -80 };
 
 /** Đế quân cờ dày: bóng xiên trên mặt ô, thành vát, mặt trên có gờ và vòng màu cấp. Mặt đế ở y=0. */
 export function pedestal(c: Ctx, tier: number, r: number, base: UnitBase = PEARL_BASE) {

@@ -554,6 +554,23 @@ button:focus-visible { outline: 3px solid #fff27a; outline-offset: 2px; }
 .tier.t4.on { background: linear-gradient(#c58cff, #7234bc); }
 .tier.t5.on { background: linear-gradient(#ffd45a, #e58a0c); }
 .squad { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* Đội hình 4 ô: dính trên đầu vùng cuộn để đổi nhanh khi đang xem thẻ phía dưới. */
+.army > .modal-body { padding-top: 0; padding-bottom: calc(18px + var(--safe-b)); scroll-padding-top: 108px; }
+.loadout { position: sticky; top: 0; z-index: 2; margin: 0 -6px; padding: 4px 8px 8px; border-radius: 18px; text-align: center; background: linear-gradient(165deg, #d9f6f3, #bfe6ee); box-shadow: 0 4px 10px rgba(3, 40, 66, 0.22); }
+.loadout h3 { font-size: 13px; line-height: 1.5; color: #155a74; }
+.loadout.picking h3 { color: #a02858; }
+.slots { display: grid; grid-template-columns: repeat(4, minmax(0, 72px)); justify-content: center; gap: 8px; }
+.slot { height: 64px; padding: 0; border-radius: 16px; overflow: hidden; background: linear-gradient(#fff, #e3f4f6); box-shadow: inset 0 1px 0 #fff, 0 3px 0 #8fbfd2; }
+.slot canvas { width: 100%; height: 100%; pointer-events: none; }
+.slot.on, .loadout.picking .slot { outline: 3px solid #ff7aa2; outline-offset: -1px; }
+.good.hero .btn[data-act='equip'] { margin-top: auto; min-height: 44px; }
+.good.hero .btn[data-act='equip'] + .btn { margin-top: 4px; }
+.good.hero .btn.picked { outline: 3px solid #ff7aa2; }
+.good.hero .btn[data-act='equip']:disabled { opacity: 1; color: #0a6d7c; }
+.good.sealed > canvas { filter: grayscale(1) brightness(0.8) opacity(0.6); }
+.seal { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; margin-top: auto; min-height: 92px; font-weight: 800; text-wrap: balance; }
+.seal svg { width: 24px; height: 24px; color: #5d8ba3; }
+
 .role { display: flex; align-items: center; justify-content: center; min-height: 30px; }
 .role > span { text-wrap: balance; }
 .role svg { display: inline-block; width: 17px; height: 17px; margin-right: 4px; vertical-align: -3px; color: #7a55d0; }
@@ -618,7 +635,6 @@ button:focus-visible { outline: 3px solid #fff27a; outline-offset: 2px; }
   .modal.sheet { max-width: 720px; }
   .goods { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .squad { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .modal.sheet.army { height: auto; }
   .army .good > canvas.tall { height: 170px; }
   .modal.sheet.missions { max-width: 480px; height: auto; }
 }
@@ -653,4 +669,12 @@ button:focus-visible { outline: 3px solid #fff27a; outline-offset: 2px; }
   .mapbar { padding-top: 8px; }
   .jump { margin-top: 8px; }
   .voyage { padding-top: 8px; }
+}
+
+/* Đội quân trên màn thấp (điện thoại xoay ngang). */
+@media (max-height: 500px) {
+  .loadout { position: static; }
+  .army .good > canvas.tall { height: 96px; }
+  .army > .sheet-wallet { padding-bottom: 2px; }
+  .army > .tiers { padding-bottom: 6px; }
 }

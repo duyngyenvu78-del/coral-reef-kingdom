@@ -15,6 +15,7 @@ import { levelById, nextStage } from '../game/reefWaves.ts';
 import type { Battle, BattleEvent, BlessingId, SkillId, SynergyId, ZoneKind } from '../game/reefTypes.ts';
 import { ENEMY_SPECS } from '../game/reefUnits.ts';
 import { settle, settleEndless } from '../game/rewards.ts';
+import { rosterOf } from '../game/squad.ts';
 import { restore, snapshot as saveSnapshot, worthSaving } from '../game/snapshot.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { createBattleView, type ViewState } from '../render/battleCanvas.ts';
@@ -127,6 +128,9 @@ function feedback(e: BattleEvent, view: ReturnType<typeof createBattleView>, hit
       }
       return;
     case 'shot': return sfx('ink');
+    case 'heal': return sfx('bubble', 1.4);
+    case 'spikes': return sfx('splat', 1.6);
+    case 'boom': return sfx('splat', 0.7);
     case 'beam': return sfx('ray');
     case 'zap': return sfx('zap');
     case 'gateHit':
@@ -172,7 +176,7 @@ export function BattleScreen({ stage, resume, onPlay, onMap, onHome }: { stage: 
   const battle = useRef<Battle>(null);
   if (!battle.current) {
     const boost = boostOf(getSave());
-    battle.current = saved ?? createBattle(level, (Date.now() % 1e9) | 0, ftue, boost);
+    battle.current = saved ?? createBattle(level, (Date.now() % 1e9) | 0, ftue, boost, rosterOf(getSave()));
     battle.current.boost = boost;
   }
   const b = battle.current;

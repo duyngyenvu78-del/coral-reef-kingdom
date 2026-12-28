@@ -9,7 +9,10 @@ export const SPAWN_Y = -3.4;
 export const GATE_Y = 4.25;
 export const MAX_TIER = 5;
 
-export type UnitKind = 'turtle' | 'lobster' | 'octopus' | 'seahorse';
+export type UnitKind =
+  | 'turtle' | 'lobster' | 'octopus' | 'seahorse'
+  // Mở dần theo chương: trị liệu, gai băng, đạn nảy, xé giáp, hỗ trợ, pháo.
+  | 'anemone' | 'puffer' | 'starfish' | 'mantis' | 'lionfish' | 'nautilus';
 export type Tier = 1 | 2 | 3 | 4 | 5;
 export type TileType = 'normal' | 'rock' | 'shell_econ';
 export type EnemyKind =
@@ -78,6 +81,8 @@ export interface Enemy {
   guard: number;
   /** Giáp đá đã bị Búa San Hô đập vỡ. */
   cracked?: boolean;
+  /** Giây còn lại bị Tôm Tít xé giáp: không tự vá được giáp. */
+  shred?: number;
 }
 
 export interface Projectile {
@@ -90,6 +95,8 @@ export interface Projectile {
   damage: number;
   radius: number;
   tier: Tier;
+  /** Không có: cầu mực Bạch Tuộc. 'shell': đạn pháo Ốc Anh Vũ. */
+  kind?: 'shell';
 }
 
 export type BattleEvent =
@@ -109,6 +116,10 @@ export type BattleEvent =
   | { type: 'synergy'; id: SynergyId }
   | { type: 'milestone'; wave: number }
   | { type: 'bounce'; x: number; y: number; x1: number; y1: number }
+  | { type: 'heal'; cells: number[] }
+  | { type: 'spikes'; x: number; y: number; radius: number }
+  | { type: 'jab'; x: number; y: number }
+  | { type: 'boom'; x: number; y: number; radius: number }
   | { type: 'ink'; x: number; y: number; radius: number }
   | { type: 'shot' }
   | { type: 'smash'; x: number; y: number; radius: number; armored: boolean }
@@ -223,6 +234,8 @@ export interface Battle {
   rerolled: number;
   /** Vực Thẳm: số sóng đã trả thưởng (để cứu nguy xong không trả hai lần). */
   paid: number;
+  /** Đội hình tự chọn mang vào trận. null: dùng quân mặc định của màn. */
+  roster: UnitKind[] | null;
 }
 
 export interface Boost {

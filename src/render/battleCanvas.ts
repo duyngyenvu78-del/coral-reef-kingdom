@@ -6,7 +6,7 @@ import { paintScene, particles } from './sceneDecor.ts';
 import { SCENES } from './scenes.ts';
 import { CELLS, COLS, ROWS, SPAWN_Y, type Battle, type BattleEvent, type Enemy, type Unit, type ZoneKind } from '../game/reefTypes.ts';
 import { ENEMY_SPECS } from '../game/reefUnits.ts';
-import { canMerge, flanking, isArmored, maxHpOf, mergeableCells, zoneCells } from '../game/reefEngine.ts';
+import { auraOf, canMerge, flanking, isArmored, maxHpOf, mergeableCells, zoneCells } from '../game/reefEngine.ts';
 import { chapterOf } from '../game/reefWaves.ts';
 import { caustic, foregroundLayer, paintGate, paintSeabed, paintTerrace, paintWalls } from './diorama.ts';
 import { backdrop, farReef, surface, THEMES, type Rect } from './oceanScene.ts';
@@ -52,6 +52,7 @@ interface Anim {
 }
 
 const LIFE: Partial<Record<BattleEvent['type'], number>> = {
+  heal: 0.6, spikes: 0.4, jab: 0.18, boom: 0.5,
   beam: 0.3, bounce: 0.25, bolt: 0.28, ink: 0.55, smash: 0.35, bump: 0.25, zap: 0.45, damage: 0.65, armorBreak: 0.5,
   shellBreak: 0.6, inkSpray: 0.5, wipe: 0.55, phase: 1.3, stunWave: 0.7, pulse: 0.7,
   item: 0.8, evolve: 0.7, whale: 3.2,
@@ -572,6 +573,45 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     } else if (e.type === 'bounce' || e.type === 'bolt') {
       c.globalCompositeOperation = 'lighter';
       zigzag(sx(e.x, e.y), sy(e.y), sx(e.x1, e.y1), sy(e.y1), fx.seed, e.type === 'bolt' ? 3 : 2, e.type === 'bolt' ? 'rgba(180,120,255,.6)' : 'rgba(255,200,70,.6)');
+    } else if (e.type === 'heal') {
+      for (const i of e.cells) {
+        const at = cellPos(i);
+        c.strokeStyle = 'rgba(150,255,190,.95)';
+        c.lineWidth = 3 * fade;
+        ellipse(at.x, at.y + s * 0.14, s * (0.22 + p * 0.25), s * (0.1 + p * 0.11))(c);
+        c.stroke();
+        c.fillStyle = '#ff8fc4';
+        const x = at.x + s * 0.24, y = at.y - s * (0.25 + p * 0.35), a = s * 0.11, w = s * 0.038;
+        c.fillRect(x - w, y - a, w * 2, a * 2);
+        c.fillRect(x - a, y - w, a * 2, w * 2);
+      }
+    } else if (e.type === 'spikes') {
+      const x = sx(e.x, e.y), y = sy(e.y);
+      const r = e.radius * s * (0.35 + p * 0.65);
+      c.strokeStyle = 'rgba(190,240,255,.95)';
+      c.lineCap = 'round';
+      c.lineWidth = 3.5 * fade + 0.5;
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * TAU;
+        c.beginPath();
+        c.moveTo(x + Math.cos(a) * r * 0.65, y + Math.sin(a) * r * 0.45);
+        c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7);
+        c.stroke();
+      }
+    } else if (e.type === 'jab') {
+      const x = sx(e.x, e.y), y = sy(e.y) - s * 0.3;
+      sparkle(c, x + ((fx.seed % 17) - 8), y + ((fx.seed % 11) - 5), s * 0.2 * fade + 2, 1);
+      zigzag(x - s * 0.22, y + s * 0.16, x + s * 0.2, y - s * 0.18, fx.seed, 1.6, 'rgba(90,200,255,.7)');
+    } else if (e.type === 'boom') {
+      c.globalCompositeOperation = 'lighter';
+      const x = sx(e.x, e.y), y = sy(e.y);
+      const r = e.radius * s * (0.4 + 0.6 * Math.min(1, p * 2));
+      glow(x, y, r, '255,215,120', fade * 0.9);
+      c.strokeStyle = 'rgba(255,245,215,.95)';
+      c.lineWidth = 4 * fade + 0.5;
+      ellipse(x, y, r, r * 0.62)(c);
+      c.stroke();
+      for (let i = 0; i < 6; i++) sparkle(c, x + Math.cos(i) * r, y + Math.sin(i) * r * 0.62, s * 0.11 * fade + 1, fade);
     } else if (e.type === 'ink') {
       c.globalAlpha *= 0.65;
       const x = sx(e.x, e.y), y = sy(e.y);
@@ -1248,6 +1288,13 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
         y: Math.floor(i / COLS) + 0.5,
         unit: true,
         draw: () => {
+          // Đang được Cá Mao Tiên tiếp sức: vòng từ trường dưới đế.
+          if (u.kind !== 'lionfish' && auraOf(battle, i)) {
+            c.strokeStyle = `rgba(120,200,255,${0.6 + Math.sin(now * 5 + i) * 0.25})`;
+            c.lineWidth = 2.5;
+            ellipse(p.x, y + p.size * 0.1, p.size * 0.46, p.size * 0.21)(c);
+            c.stroke();
+          }
           drawUnitAt(u, p.x, y, now, view.drag?.from === i ? 0.3 : 1);
           if (!u.down && u.hp < maxHpOf(battle, u)) bar(p.x - p.size * 0.14, y + p.size * 0.27, p.size * 0.42, 4, u.hp / maxHpOf(battle, u), '#c6ffb0', '#2fb873');
         },
@@ -1268,7 +1315,7 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
       const x = sx(p.x0, p.y0) + (sx(p.x1, p.y1) - sx(p.x0, p.y0)) * k;
       const y = sy(p.y0) + (sy(p.y1) - sy(p.y0)) * k - Math.sin(k * Math.PI) * geo.cell * 0.8;
       const r = geo.cell * (0.1 + p.tier * 0.018);
-      solid(c, ellipse(x, y, r, r), ['#f1c8ff', '#8a3fd8', '#3c1478'], [x - r, y - r, r * 2, r * 2], 2);
+      solid(c, ellipse(x, y, r, r), p.kind === 'shell' ? ['#ffffff', '#ffe29a', '#b9781c'] : ['#f1c8ff', '#8a3fd8', '#3c1478'], [x - r, y - r, r * 2, r * 2], 2);
       gloss(c, x - r * 0.3, y - r * 0.4, r * 0.35, r * 0.22);
     }
 

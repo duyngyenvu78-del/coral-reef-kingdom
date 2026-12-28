@@ -191,6 +191,251 @@ a cute golden-yellow seahorse archer, curled tail, translucent fin, a small beam
 ```
 
 
+### Sáu quân mở theo chương
+
+Cùng quy tắc như trên: ánh sáng 40° từ trên-trái, rim light, bóng tiếp xúc mềm, **không** viền nâu `#492818`. Bệ tròn theo cấp do code vẽ, không vẽ vào ảnh.
+
+
+#### Hải Quỳ Ngọc Hồng (`anemone`)
+
+Ảnh gốc `anemone.webp` dùng dáng C1.
+
+
+**C1 – Con non** → `anemone_c1.webp`
+
+```
+a cute pastel pink sea anemone healer with a cup-shaped body, short chunky tentacles tipped with pearl beads, a pearl bud on top, gentle friendly eyes, facing the viewer, tiny baby form, no armor, very round proportions
+```
+
+
+**C2 – Thủ vệ** → `anemone_c2.webp`
+
+```
+a cute pastel pink sea anemone healer with a cup-shaped body, short chunky tentacles tipped with pearl beads, a pearl bud on top, gentle friendly eyes, facing the viewer, slightly bigger, small jade-teal shoulder guards and a jade gem on the chest, two small teal fins behind
+```
+
+
+**C3 – Chiến binh** → `anemone_c3.webp`
+
+```
+a cute pastel pink sea anemone healer with a cup-shaped body, short chunky tentacles tipped with pearl beads, a pearl bud on top, gentle friendly eyes, facing the viewer, warrior form, sapphire-blue pauldrons and chest plate with a pearl, two blue crystal clusters rising behind
+```
+
+
+**C4 – Tinh anh** → `anemone_c4.webp`
+
+```
+a cute pastel pink sea anemone healer with a cup-shaped body, short chunky tentacles tipped with pearl beads, a pearl bud on top, gentle friendly eyes, facing the viewer, elite form, spiked amethyst-violet armor, violet-pink energy veins, three tall violet crystals behind
+```
+
+
+**C5 – Thần thoại** → `anemone_c5.webp`
+
+```
+a cute pastel pink sea anemone healer with a cup-shaped body, short chunky tentacles tipped with pearl beads, a pearl bud on top, gentle friendly eyes, facing the viewer, mythic form, golden armor and crown, glowing golden aura and two wings made of coral behind, majestic
+```
+
+
+#### Cá Nóc Băng Gai (`puffer`)
+
+Ảnh gốc `puffer.webp` dùng dáng C1.
+
+
+**C1 – Con non** → `puffer_c1.webp`
+
+```
+a cute round ice-blue and snow-white pufferfish with translucent crystal ice spikes all around, small fins, facing the viewer, tiny baby form, no armor, very round proportions
+```
+
+
+**C2 – Thủ vệ** → `puffer_c2.webp`
+
+```
+a cute round ice-blue and snow-white pufferfish with translucent crystal ice spikes all around, small fins, facing the viewer, slightly bigger, small jade-teal shoulder guards and a jade gem on the chest, two small teal fins behind
+```
+
+
+**C3 – Chiến binh** → `puffer_c3.webp`
+
+```
+a cute round ice-blue and snow-white pufferfish with translucent crystal ice spikes all around, small fins, facing the viewer, warrior form, sapphire-blue pauldrons and chest plate with a pearl, two blue crystal clusters rising behind
+```
+
+
+**C4 – Tinh anh** → `puffer_c4.webp`
+
+```
+a cute round ice-blue and snow-white pufferfish with translucent crystal ice spikes all around, small fins, facing the viewer, elite form, spiked amethyst-violet armor, violet-pink energy veins, three tall violet crystals behind
+```
+
+
+**C5 – Thần thoại** → `puffer_c5.webp`
+
+```
+a cute round ice-blue and snow-white pufferfish with translucent crystal ice spikes all around, small fins, facing the viewer, mythic form, golden armor and crown, glowing golden aura and two wings made of coral behind, majestic
+```
+
+
+#### Sao Biển Tinh Hỏa (`starfish`)
+
+Ảnh gốc `starfish.webp` dùng dáng C1.
+
+
+**C1 – Con non** → `starfish_c1.webp`
+
+```
+a cute coral-orange five-armed starfish with rounded arms, pearl dots and two tiny flames floating beside it, facing the viewer, tiny baby form, no armor, very round proportions
+```
+
+
+**C2 – Thủ vệ** → `starfish_c2.webp`
+
+```
+a cute coral-orange five-armed starfish with rounded arms, pearl dots and two tiny flames floating beside it, facing the viewer, slightly bigger, small jade-teal shoulder guards and a jade gem on the chest, two small teal fins behind
+```
+
+
+**C3 – Chiến binh** → `starfish_c3.webp`
+
+```
+a cute coral-orange five-armed starfish with rounded arms, pearl dots and two tiny flames floating beside it, facing the viewer, warrior form, sapphire-blue pauldrons and chest plate with a pearl, two blue crystal clusters rising behind
+```
+
+
+**C4 – Tinh anh** → `starfish_c4.webp`
+
+```
+a cute coral-orange five-armed starfish with rounded arms, pearl dots and two tiny flames floating beside it, facing the viewer, elite form, spiked amethyst-violet armor, violet-pink energy veins, three tall violet crystals behind
+```
+
+
+**C5 – Thần thoại** → `starfish_c5.webp`
+
+```
+a cute coral-orange five-armed starfish with rounded arms, pearl dots and two tiny flames floating beside it, facing the viewer, mythic form, golden armor and crown, glowing golden aura and two wings made of coral behind, majestic
+```
+
+
+#### Tôm Tít Tia Chớp (`mantis`)
+
+Ảnh gốc `mantis.webp` dùng dáng C1.
+
+
+**C1 – Con non** → `mantis_c1.webp`
+
+```
+a cute electric-blue and silver mantis shrimp with big stalk eyes, two round club claws, segmented armor and a small yellow lightning mark, facing the viewer, tiny baby form, no armor, very round proportions
+```
+
+
+**C2 – Thủ vệ** → `mantis_c2.webp`
+
+```
+a cute electric-blue and silver mantis shrimp with big stalk eyes, two round club claws, segmented armor and a small yellow lightning mark, facing the viewer, slightly bigger, small jade-teal shoulder guards and a jade gem on the chest, two small teal fins behind
+```
+
+
+**C3 – Chiến binh** → `mantis_c3.webp`
+
+```
+a cute electric-blue and silver mantis shrimp with big stalk eyes, two round club claws, segmented armor and a small yellow lightning mark, facing the viewer, warrior form, sapphire-blue pauldrons and chest plate with a pearl, two blue crystal clusters rising behind
+```
+
+
+**C4 – Tinh anh** → `mantis_c4.webp`
+
+```
+a cute electric-blue and silver mantis shrimp with big stalk eyes, two round club claws, segmented armor and a small yellow lightning mark, facing the viewer, elite form, spiked amethyst-violet armor, violet-pink energy veins, three tall violet crystals behind
+```
+
+
+**C5 – Thần thoại** → `mantis_c5.webp`
+
+```
+a cute electric-blue and silver mantis shrimp with big stalk eyes, two round club claws, segmented armor and a small yellow lightning mark, facing the viewer, mythic form, golden armor and crown, glowing golden aura and two wings made of coral behind, majestic
+```
+
+
+#### Cá Mao Tiên Từ Trường (`lionfish`)
+
+Ảnh gốc `lionfish.webp` dùng dáng C1.
+
+
+**C1 – Con non** → `lionfish_c1.webp`
+
+```
+a cute indigo lionfish with a fan of soft glowing fin rays tipped with teal light, cyan stripes, facing the viewer, tiny baby form, no armor, very round proportions
+```
+
+
+**C2 – Thủ vệ** → `lionfish_c2.webp`
+
+```
+a cute indigo lionfish with a fan of soft glowing fin rays tipped with teal light, cyan stripes, facing the viewer, slightly bigger, small jade-teal shoulder guards and a jade gem on the chest, two small teal fins behind
+```
+
+
+**C3 – Chiến binh** → `lionfish_c3.webp`
+
+```
+a cute indigo lionfish with a fan of soft glowing fin rays tipped with teal light, cyan stripes, facing the viewer, warrior form, sapphire-blue pauldrons and chest plate with a pearl, two blue crystal clusters rising behind
+```
+
+
+**C4 – Tinh anh** → `lionfish_c4.webp`
+
+```
+a cute indigo lionfish with a fan of soft glowing fin rays tipped with teal light, cyan stripes, facing the viewer, elite form, spiked amethyst-violet armor, violet-pink energy veins, three tall violet crystals behind
+```
+
+
+**C5 – Thần thoại** → `lionfish_c5.webp`
+
+```
+a cute indigo lionfish with a fan of soft glowing fin rays tipped with teal light, cyan stripes, facing the viewer, mythic form, golden armor and crown, glowing golden aura and two wings made of coral behind, majestic
+```
+
+
+#### Ốc Anh Vũ Pháo Ngọc (`nautilus`)
+
+Ảnh gốc `nautilus.webp` dùng dáng C1.
+
+
+**C1 – Con non** → `nautilus_c1.webp`
+
+```
+a cute creamy-white nautilus with gold-striped spiral shell and a small gold-rimmed pearl cannon on its back, facing the viewer, tiny baby form, no armor, very round proportions
+```
+
+
+**C2 – Thủ vệ** → `nautilus_c2.webp`
+
+```
+a cute creamy-white nautilus with gold-striped spiral shell and a small gold-rimmed pearl cannon on its back, facing the viewer, slightly bigger, small jade-teal shoulder guards and a jade gem on the chest, two small teal fins behind
+```
+
+
+**C3 – Chiến binh** → `nautilus_c3.webp`
+
+```
+a cute creamy-white nautilus with gold-striped spiral shell and a small gold-rimmed pearl cannon on its back, facing the viewer, warrior form, sapphire-blue pauldrons and chest plate with a pearl, two blue crystal clusters rising behind
+```
+
+
+**C4 – Tinh anh** → `nautilus_c4.webp`
+
+```
+a cute creamy-white nautilus with gold-striped spiral shell and a small gold-rimmed pearl cannon on its back, facing the viewer, elite form, spiked amethyst-violet armor, violet-pink energy veins, three tall violet crystals behind
+```
+
+
+**C5 – Thần thoại** → `nautilus_c5.webp`
+
+```
+a cute creamy-white nautilus with gold-striped spiral shell and a small gold-rimmed pearl cannon on its back, facing the viewer, mythic form, golden armor and crown, glowing golden aura and two wings made of coral behind, majestic
+```
+
+
 ## 3. Skin chiến binh (4 bộ)
 
 384×384 px, ≤ 45 KB. Ghép mô tả quân (mục 2) với mô tả skin. Key: `<quân>_<skin>` (16 ảnh), ví dụ `lobster_solar`.

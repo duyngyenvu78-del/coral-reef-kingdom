@@ -1,6 +1,7 @@
 /** Mua, trang bị, nâng cấp: hàm thuần nhận bản lưu, trả về phần cần ghi (null = không hợp lệ). */
 import type { Save } from '../storage.ts';
 import { UNIT_KINDS } from './reefUnits.ts';
+import { unitUnlocked } from './squad.ts';
 import type { UnitKind } from './reefTypes.ts';
 import {
   ART_BUNDLE, CHEST, EXCHANGE, ITEM_IDS, ITEM_PRICES, SKINS, STARTER_PACK, isFreeSkin, skinById, upgradeCost,
@@ -96,7 +97,7 @@ export const levelOf = (s: Save, kind: UnitKind) => s.unitUpgrades[kind] ?? 1;
 export function upgrade(s: Save, kind: UnitKind): Partial<Save> | null {
   const level = levelOf(s, kind);
   const cost = upgradeCost(level);
-  if (!UNIT_KINDS.includes(kind) || !cost || s.pearls < cost.pearls || s.shells < cost.shells) return null;
+  if (!UNIT_KINDS.includes(kind) || !unitUnlocked(s, kind) || !cost || s.pearls < cost.pearls || s.shells < cost.shells) return null;
   return { pearls: s.pearls - cost.pearls, shells: s.shells - cost.shells, unitUpgrades: { ...s.unitUpgrades, [kind]: level + 1 } };
 }
 

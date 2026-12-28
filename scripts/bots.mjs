@@ -8,7 +8,7 @@ import { COLS } from '../src/game/reefTypes.ts';
 const DT = 1 / 20;
 
 /** Hàng ưa thích của mỗi loại: đỡ đòn phía trên, bắn xa phía dưới. */
-const ROW_PREF = { turtle: [1, 2, 0, 3], lobster: [2, 1, 3, 0], octopus: [3, 2, 1, 0], seahorse: [3, 2, 1, 0] };
+const ROW_PREF = { turtle: [1, 2, 0, 3], lobster: [2, 1, 3, 0], octopus: [3, 2, 1, 0], seahorse: [3, 2, 1, 0], anemone: [2, 3, 1, 0], puffer: [1, 2, 0, 3], starfish: [3, 2, 1, 0], mantis: [2, 1, 3, 0], lionfish: [2, 3, 1, 0], nautilus: [3, 2, 1, 0] };
 
 function mergeOnce(b) {
   for (let i = 0; i < b.cells.length; i++)
@@ -58,8 +58,8 @@ const PRIORITY = [
  * casual: ghép và triệu hồi, không xếp, không dùng chiêu, không lau mực, chọn thẻ ngẫu nhiên.
  * nomerge: chỉ triệu hồi.
  */
-export function play(level, seed, style, maxWaves = 20, boost) {
-  const b = createBattle(level, seed, false, boost);
+export function play(level, seed, style, maxWaves = 20, boost, roster) {
+  const b = createBattle(level, seed, false, boost, roster);
   let think = 0;
   for (let tick = 0; tick < 20 * 60 * 40; tick++) {
     b.events.length = 0;

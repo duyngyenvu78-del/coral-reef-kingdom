@@ -5,9 +5,10 @@ import { MAX_LEVEL, upgradeCost, ITEM_PRICES, SKINS } from '../src/game/shopCata
 import { settle } from '../src/game/rewards.ts';
 import { ENDLESS, FINAL_STAGE, LEVELS, nextStage } from '../src/game/reefWaves.ts';
 import { play } from './bots.mjs';
+import { abyssWaves, NEW_UNITS, SQUADS, strength, swaps } from './loadouts.mjs';
 
 const RUNS = Number(process.argv[2] ?? 30);
-const LIMIT = 180000;
+const LIMIT = 400000;
 const started = Date.now();
 const seed = (run) => run * 7919 + 13;
 const pct = (n) => `${Math.round(n * 100)}%`.padStart(4);
@@ -141,6 +142,25 @@ const rescued = whaleRescue(smoke) && smoke.phase === 'battle' && smoke.gateHp =
 for (let i = 0; i < 3000 && smoke.phase === 'battle'; i++) step(smoke, 1 / 30);
 const itemsOk = used.every(Boolean) && rescued && Number.isFinite(smoke.gateHp) && smoke.enemies.every((e) => Number.isFinite(e.hp));
 
+// ── 10 quân: đội hình tự chọn ở Chương 6–10 (cấp kỳ vọng, chưa kể quân mở muộn hay sớm) ──
+const SQUAD_RUNS = Math.max(4, Math.ceil(RUNS / 4));
+const pair = (r) => `${pct(r.good)}/${pct(r.casual)}`;
+const base = strength(null, SQUAD_RUNS);
+console.log(`\nĐội hình Chương 6–10 (thắng bot giỏi/thường, ${SQUAD_RUNS} lượt) · 4 quân gốc ${pair(base)}`);
+console.log('quân mới    thay Rùa    thay Tôm    thay Mực    thay Ngựa');
+const units = NEW_UNITS.map((kind) => {
+  const rows = swaps(kind).map((squad) => strength(squad, SQUAD_RUNS));
+  console.log(`  ${kind.padEnd(9)} ${rows.map(pair).join('   ')}`);
+  return { kind, rows };
+});
+const squads = Object.entries(SQUADS).map(([name, roster]) => {
+  const r = strength(roster, SQUAD_RUNS);
+  const deepAbyss = abyssWaves(roster, Math.ceil(RUNS / 5));
+  console.log(`  ${name.padEnd(13)} ${pair(r)}  khó nhất ${r.worst.id} ${pct(r.worst.rate)}  Vực trung vị ${deepAbyss.median}, cao nhất ${deepAbyss.max}`);
+  return { ...r, abyss: deepAbyss };
+});
+const squadStuck = [...units.flatMap((u) => u.rows), ...squads].reduce((n, r) => n + r.stuck, 0);
+
 // ── Thu nhập thật để đối chiếu giá Shop (thắng lần đầu, sao lấy theo bot giỏi) ──
 let wallet = { pearls: 120, shells: 5, stars: {}, chapterClearCount: {}, unlockedStage: '1-1', ftueDone: false };
 console.log('\nVí cộng dồn (khởi đầu 120 ngọc, 5 vỏ sò; chưa tính video, nhiệm vụ)');
@@ -181,6 +201,9 @@ const checks = [
   ['Lv.10 mạnh hơn Lv.1 (không màn nào yếu đi quá 7%, cổng/sóng cao hơn)', ['1-3', '2-5', '3-5', '5-5'].every((id) => growth[id]['Lv.10'].good.rate >= growth[id]['Lv.1'].good.rate - 0.07 && growth[id]['Lv.10'].casual.rate >= growth[id]['Lv.1'].casual.rate - 0.07) && abyss['Lv.10'].median > abyss['Lv.1'].median && abyss['Lv.10'].max < 40],
   ['đặc quyền ProMax chạy đúng, không NaN', broken === 0 && growth['1-3']['Lv.1+perk'].good.earned >= growth['1-3']['Lv.1'].good.earned],
   ['đạo cụ + Cá Voi Xanh giữa trận không lỗi', itemsOk],
+  ['không quân mới nào quá yếu: ở ô hợp nhất, đội không kém 4 quân gốc quá 8%', units.every((u) => Math.max(...u.rows.map((r) => r.good)) >= base.good - 0.08)],
+  ['không quân mới nào phá game: bot thường không hơn 4 quân gốc quá 20%', units.every((u) => u.rows.every((r) => r.casual <= base.casual + 0.2))],
+  ['đội tự chọn: bot giỏi trung bình ≥60%, không kẹt, Vực Thẳm vẫn dưới 40 sóng', squads.every((r) => r.good >= 0.6 && r.abyss.max < 40) && squadStuck === 0],
   ['sau 3 màn đầu mua được đạo cụ đầu và skin đầu', after['1-3'].pearls >= ITEM_PRICES.charge[0].price.amount && after['1-3'].shells >= firstSkin && after['1-3'].shells >= SKINS.find((s) => s.id === 'pearlBay').price.amount],
   [`chạy xong trong 60s (${((Date.now() - started) / 1000).toFixed(1)}s)`, Date.now() - started < LIMIT],
 ];

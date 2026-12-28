@@ -19,14 +19,14 @@ export interface ActiveBattle {
   tideState: Battle['tide'];
   rngSeed: number;
   rngState: number;
-  rest: Pick<Battle, 'phase' | 'offers' | 'enemies' | 'projectiles' | 'queue' | 'time' | 'waveTime' | 'gateShield' | 'nextId' | 'hpScale' | 'seen' | 'pulseIn' | 'stats' | 'whaled' | 'paid' | 'rerolled'>;
+  rest: Pick<Battle, 'phase' | 'offers' | 'enemies' | 'projectiles' | 'queue' | 'time' | 'waveTime' | 'gateShield' | 'nextId' | 'hpScale' | 'seen' | 'pulseIn' | 'stats' | 'whaled' | 'paid' | 'rerolled' | 'roster'>;
 }
 
 /** Chỉ lưu trận đã có gì đáng giữ và chưa kết thúc. */
 export const worthSaving = (b: Battle) => b.phase !== 'won' && b.phase !== 'lost' && (b.wave > 0 || b.stats.summons > 0 || b.charge > 0);
 
 export function snapshot(b: Battle): ActiveBattle {
-  const { phase, offers, enemies, projectiles, queue, time, waveTime, gateShield, nextId, hpScale, seen, pulseIn, stats, whaled, paid, rerolled } = b;
+  const { phase, offers, enemies, projectiles, queue, time, waveTime, gateShield, nextId, hpScale, seen, pulseIn, stats, whaled, paid, rerolled, roster } = b;
   // Sao chép sâu: bản lưu không được đổi theo trận đang chạy.
   return JSON.parse(JSON.stringify({
     version: 1,
@@ -43,7 +43,7 @@ export function snapshot(b: Battle): ActiveBattle {
     tideState: b.tide,
     rngSeed: b.seed,
     rngState: b.rngState,
-    rest: { phase, offers, enemies, projectiles, queue, time, waveTime, gateShield, nextId, hpScale, seen, pulseIn, stats, whaled, paid, rerolled },
+    rest: { phase, offers, enemies, projectiles, queue, time, waveTime, gateShield, nextId, hpScale, seen, pulseIn, stats, whaled, paid, rerolled, roster },
   } satisfies ActiveBattle));
 }
 

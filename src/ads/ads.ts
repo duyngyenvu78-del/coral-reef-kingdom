@@ -5,7 +5,7 @@
 import type { BattleHooks } from '../game/hooks.ts';
 import { today } from '../game/missions.ts';
 import { getSave, updateSave, type Save } from '../storage.ts';
-import { AD_CONFIG, type Placement } from './adConfig.ts';
+import { AD_CONFIG, HIDE_MOCK_MONETIZATION, type Placement } from './adConfig.ts';
 
 export interface AdAdapter {
   /** true khi người chơi xem đủ để nhận thưởng. */
@@ -56,6 +56,7 @@ const watched = (save: Save, placement: Placement) => (save.adDailyCounts.date =
 
 /** Số lượt còn lại hôm nay (Infinity nếu không giới hạn). */
 export const adsLeft = (save: Save, placement: Placement) => {
+  if (HIDE_MOCK_MONETIZATION) return 0;
   const cap = AD_CONFIG.dailyCaps[placement];
   return cap === undefined ? Infinity : Math.max(0, cap - watched(save, placement));
 };

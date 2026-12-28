@@ -415,6 +415,7 @@ button:focus-visible { outline: 3px solid #fff27a; outline-offset: 2px; }
 .btn.lang.auto { grid-column: 1 / -1; flex-direction: column; gap: 0; }
 .btn.lang .sub { font-size: 12px; font-weight: 700; opacity: 0.85; }
 .btn.lang.active { --top: #7ff0df; --mid: #18b3b2; --edge: #0a6d7c; }
+.privacy-link { display: block; flex: none; padding: 12px 8px; text-align: center; font-weight: 700; font-size: .9rem; color: inherit; opacity: .8; text-decoration: underline; text-underline-offset: 3px; }
 .confirm { padding: 10px; border-radius: 16px; background: #ffe6ea; display: flex; flex-direction: column; gap: 10px; text-align: center; font-weight: 700; }
 .confirm div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-bottom: 4px; }
 .notice { text-align: center; font-weight: 700; color: #0a6d7c; }

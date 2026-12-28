@@ -40,6 +40,7 @@ const zhCN: Messages = {
   'settings.music': "音乐",
   'settings.language': "语言",
   'settings.replay': "重看教程",
+  'settings.privacy': "隐私政策",
   'settings.reset': "重置数据",
   'settings.resetAsk': "要清除全部进度吗？此操作无法撤销。",
   'settings.resetConfirm': "全部清除",

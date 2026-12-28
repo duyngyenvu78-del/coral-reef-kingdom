@@ -38,6 +38,7 @@ const en = {
   'settings.music': "Music",
   'settings.language': "Language",
   'settings.replay': "Replay tutorial",
+  'settings.privacy': "Privacy Policy",
   'settings.reset': "Reset data",
   'settings.resetAsk': "Erase all progress? This cannot be undone.",
   'settings.resetConfirm': "Erase all",

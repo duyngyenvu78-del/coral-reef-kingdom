@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { HIDE_MOCK_MONETIZATION } from '../ads/adConfig.ts';
 import { adHooks, maybeInterstitial } from '../ads/ads.ts';
 import { sfx } from '../audio/audio.ts';
 import { boostOf } from '../game/economy.ts';
@@ -19,6 +20,7 @@ import { useI18n } from '../i18n/I18nProvider.tsx';
 import { createBattleView, type ViewState } from '../render/battleCanvas.ts';
 import { paintItem } from '../render/skins.ts';
 import { getSave, updateSave } from '../storage.ts';
+import { SCREEN, useBack } from '../ui/back.ts';
 import { FitText } from '../ui/FitText.tsx';
 import { FtueHand, type Point } from '../ui/FtueHand.tsx';
 import { CloseIcon, CrackIcon, InkIcon, LaunchIcon, PauseIcon, PearlIcon, RecoverIcon, ShellIcon, ShieldIcon, SummonIcon, TagIcon, TideIcon, VideoIcon, VortexIcon, HomeIcon, MapIcon, RestartIcon } from '../ui/icons.tsx';
@@ -497,6 +499,12 @@ export function BattleScreen({ stage, resume, onPlay, onMap, onHome }: { stage: 
       go();
     });
 
+  // Back trong trận mở bảng Tạm dừng; ở bảng kết quả thì về bản đồ.
+  useBack(() => {
+    if (result) leave(onMap);
+    else if (b.phase !== 'won' && b.phase !== 'lost') setPaused(true);
+  }, SCREEN);
+
   const rescue = async () => {
     setWaiting(true);
     const ok = await adHooks.offerRevive();
@@ -765,7 +773,7 @@ export function BattleScreen({ stage, resume, onPlay, onMap, onHome }: { stage: 
                   </button>
                 );
               })}
-              {hud.rerolled !== hud.wave && (
+              {!HIDE_MOCK_MONETIZATION && hud.rerolled !== hud.wave && (
                 <button className="btn violet wide" data-act="reroll" disabled={waiting} onClick={reroll}>
                   <VideoIcon />
                   {t('ad.reroll')}
@@ -839,7 +847,7 @@ export function BattleScreen({ stage, resume, onPlay, onMap, onHome }: { stage: 
                   </span>
                 )}
               </div>
-              {!result.won && !hud.whaled && (
+              {!HIDE_MOCK_MONETIZATION && !result.won && !hud.whaled && (
                 <button className="btn teal wide stack" data-act="whale" disabled={waiting} onClick={rescue}>
                   <span>
                     <VideoIcon />
@@ -848,7 +856,7 @@ export function BattleScreen({ stage, resume, onPlay, onMap, onHome }: { stage: 
                   <small>{t('ad.whaleDesc')}</small>
                 </button>
               )}
-              {(result.won || result.endless) && result.pearls + result.shells > 0 && !doubled.current && (
+              {!HIDE_MOCK_MONETIZATION && (result.won || result.endless) && result.pearls + result.shells > 0 && !doubled.current && (
                 <button className="btn violet wide" data-act="double" disabled={waiting} onClick={double}>
                   <VideoIcon />
                   {t('ad.double')}

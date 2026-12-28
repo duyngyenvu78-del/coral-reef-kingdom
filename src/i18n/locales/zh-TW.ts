@@ -40,6 +40,7 @@ const zhTW: Messages = {
   'settings.music': "音樂",
   'settings.language': "語言",
   'settings.replay': "重看教學",
+  'settings.privacy': "隱私權政策",
   'settings.reset': "重設資料",
   'settings.resetAsk': "要清除全部進度嗎？此動作無法復原。",
   'settings.resetConfirm': "全部清除",

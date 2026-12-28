@@ -40,6 +40,7 @@ const pt: Messages = {
   'settings.music': "Música",
   'settings.language': "Idioma",
   'settings.replay': "Rever tutorial",
+  'settings.privacy': "Política de Privacidade",
   'settings.reset': "Apagar dados",
   'settings.resetAsk': "Apagar todo o progresso? Não dá para desfazer.",
   'settings.resetConfirm': "Apagar tudo",

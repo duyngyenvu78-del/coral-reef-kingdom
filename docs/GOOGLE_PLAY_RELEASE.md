@@ -19,14 +19,16 @@ Muốn có quảng cáo AdMob thì chọn **Capacitor**. Chỉ muốn lên store
 3. `npx @bubblewrap/cli build` → `app-release-bundle.aab`.
 4. Đặt `public/.well-known/assetlinks.json` (Bubblewrap tạo ra; dùng SHA-256 của khoá **Play App Signing**), deploy lại. Thiếu bước này app hiện thanh địa chỉ.
 
-### Capacitor
+### Capacitor (đã cấu hình)
+Dự án Android nằm trong `android/`, mã gói `com.coralreefkingdom.game`.
 ```bash
-npm i @capacitor/core && npm i -D @capacitor/cli && npm i @capacitor/android @capacitor/app
-npx cap init "Coral Reef Kingdom" <mã.gói.của.bạn> --web-dir dist
-VITE_GEO_ENDPOINT=https://<domain-vercel>/api/geo npm run build
-npx cap add android && npx cap sync && npx cap open android
+npm run cap:sync      # build bản store (.env.android) rồi cap sync
+npx cap open android  # Build → Generate Signed Bundle → .aab
 ```
-Trong Android Studio: Build → Generate Signed Bundle → `.aab`.
+- Luôn dùng `cap:sync`. `npm run build && cap sync` sẽ đóng gói **bản web còn quảng cáo giả và mở ProMax miễn phí**.
+- `.env.android` đặt `VITE_GEO_ENDPOINT` và `VITE_HIDE_MOCK_MONETIZATION=true`. Gỡ cờ sau khi gắn AdMob (mục 3) và Play Billing (mục 4).
+- Đổi `public/icons/` thì chạy `npm run build:android && node scripts/make-android-icons.mjs`.
+- `@capacitor/cli` giữ ở 8.x vì CLI 9 cần Node 24.
 
 ## 2. VITE_GEO_ENDPOINT
 
@@ -65,8 +67,8 @@ Luồng: bấm mua → Billing (`cordova-plugin-purchase` hoặc RevenueCat) →
 ## 5. Checklist trước khi nộp
 
 **Việc còn thiếu trong code**
-- [ ] Trang **Chính sách quyền riêng tư** có URL thật + liên kết trong Cài đặt và trên Play Console (hiện chưa có).
-- [ ] Nút **Back cứng Android**: game chưa bắt, bấm Back sẽ thoát app. Capacitor: nghe `backButton` của `@capacitor/app` để đóng bảng/tạm dừng.
+- [ ] **Chính sách quyền riêng tư**: trang `public/privacy.html` và liên kết trong Cài đặt đã có; còn thiếu email liên hệ, deploy và khai URL trên Play Console.
+- [x] Nút **Back** Android (`src/ui/back.ts`): đóng bảng, trong trận mở Tạm dừng, ở màn chính thu nhỏ app. Cần thử trên máy thật.
 - [ ] `og:image` trong `index.html` đổi thành URL tuyệt đối `https://<domain>/…` (Zalo/Messenger không đọc đường dẫn tương đối). Nên dùng ảnh 1200×630.
 - [ ] Icon và feature graphic thật (xem `ASSET_PROMPTS_3D.md`, mục 7).
 

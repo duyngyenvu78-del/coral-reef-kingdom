@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { levelById, playableStage } from '../game/reefWaves.ts';
 import { endlessUnlocked } from '../game/rewards.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { SCREEN, useBack } from '../ui/back.ts';
 import { FitText } from '../ui/FitText.tsx';
 import { BackIcon, GearIcon, LockIcon, MissionIcon } from '../ui/icons.tsx';
 import { BUILDING_BOX, BUILDINGS, paintBuilding, restoredOf } from '../render/kingdom.ts';
@@ -28,6 +29,8 @@ export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; on
   const unlocked = order(save.unlockedStage);
   const abyss = endlessUnlocked(save);
   const latest = save.activeBattle?.stageId ?? (abyss ? 'endless' : playableStage(save.unlockedStage));
+
+  useBack(onBack, SCREEN);
 
   useEffect(() => {
     current.current?.scrollIntoView({ block: 'nearest' });

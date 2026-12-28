@@ -3,3 +3,9 @@ dist/
 .env*
 .vercel
 shots/
+# Cấu hình build công khai (không chứa bí mật)
+!.env.android
+# Khoá ký Android: không bao giờ commit
+*.jks
+*.keystore
+keystore.properties

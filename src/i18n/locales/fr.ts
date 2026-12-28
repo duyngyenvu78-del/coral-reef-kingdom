@@ -40,6 +40,7 @@ const fr: Messages = {
   'settings.music': "Musique",
   'settings.language': "Langue",
   'settings.replay': "Revoir le tutoriel",
+  'settings.privacy': "Politique de confidentialité",
   'settings.reset': "Réinitialiser",
   'settings.resetAsk': "Effacer toute la progression ? Action irréversible.",
   'settings.resetConfirm': "Tout effacer",

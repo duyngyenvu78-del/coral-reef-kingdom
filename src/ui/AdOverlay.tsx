@@ -3,6 +3,7 @@ import { AD_CONFIG } from '../ads/adConfig.ts';
 import { getAdRequest, subscribeAds, type AdRequest } from '../ads/ads.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { paintItem } from '../render/skins.ts';
+import { useBack } from './back.ts';
 import { Thumb } from './Thumb.tsx';
 
 /** Video mô phỏng cho bản web: đếm ngược, hủy trước khi hết giờ thì không có thưởng. */
@@ -14,6 +15,8 @@ export function AdOverlay() {
 function Video({ request }: { request: AdRequest }) {
   const { t } = useI18n();
   const [left, setLeft] = useState(AD_CONFIG.rewardedSeconds * 1000);
+
+  useBack(() => request.finish(false));
 
   useEffect(() => {
     let previous = performance.now();

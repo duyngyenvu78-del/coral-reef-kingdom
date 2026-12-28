@@ -40,6 +40,7 @@ const id: Messages = {
   'settings.music': "Musik",
   'settings.language': "Bahasa",
   'settings.replay': "Ulangi tutorial",
+  'settings.privacy': "Kebijakan Privasi",
   'settings.reset': "Atur ulang data",
   'settings.resetAsk': "Hapus semua progres? Tidak bisa dibatalkan.",
   'settings.resetConfirm': "Hapus semua",

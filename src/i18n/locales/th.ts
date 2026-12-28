@@ -40,6 +40,7 @@ const th: Messages = {
   'settings.music': "เพลง",
   'settings.language': "ภาษา",
   'settings.replay': "ดูวิธีเล่นอีกครั้ง",
+  'settings.privacy': "นโยบายความเป็นส่วนตัว",
   'settings.reset': "ล้างข้อมูล",
   'settings.resetAsk': "ลบความคืบหน้าทั้งหมดหรือไม่ กู้คืนไม่ได้",
   'settings.resetConfirm': "ลบทั้งหมด",

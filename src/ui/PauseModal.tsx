@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { updateSave } from '../storage.ts';
 import { FitText } from './FitText.tsx';
 import { CloseIcon, FlagIcon, HomeIcon, LaunchIcon, MapIcon, MusicIcon, RestartIcon, SoundIcon } from './icons.tsx';
+import { useBack } from './back.ts';
 import { useSave } from './useSave.ts';
 
 interface Props {
@@ -18,11 +19,7 @@ export function PauseModal({ onResume, onRestart, onMap, onHome, onAbandon }: Pr
   const save = useSave();
   const [asking, setAsking] = useState(false);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (asking ? setAsking(false) : onResume());
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [asking, onResume]);
+  useBack(() => (asking ? setAsking(false) : onResume()));
 
   const toggle = (key: 'sound' | 'music', label: string) => (
     <button className={`quick ${save[key] ? 'on' : ''}`} role="switch" aria-checked={save[key]} aria-label={label} data-toggle={key} onClick={() => updateSave({ [key]: !save[key] })}>

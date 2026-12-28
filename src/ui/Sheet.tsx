@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useBack } from './back.ts';
 import { CloseIcon, PearlIcon, ShellIcon } from './icons.tsx';
 import { useSave } from './useSave.ts';
 
@@ -7,11 +8,7 @@ import { useSave } from './useSave.ts';
 export function Sheet({ title, onClose, tabs, children, kind }: { title: string; onClose: () => void; tabs?: ReactNode; children: ReactNode; kind: string }) {
   const { t, locale } = useI18n();
   const save = useSave();
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useBack(onClose);
 
   return (
     <div className="veil">

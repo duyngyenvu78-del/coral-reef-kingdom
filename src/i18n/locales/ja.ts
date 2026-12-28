@@ -40,6 +40,7 @@ const ja: Messages = {
   'settings.music': "BGM",
   'settings.language': "言語",
   'settings.replay': "チュートリアルを見る",
+  'settings.privacy': "プライバシーポリシー",
   'settings.reset': "データを初期化",
   'settings.resetAsk': "すべての進行状況を消去しますか？元に戻せません。",
   'settings.resetConfirm': "消去する",

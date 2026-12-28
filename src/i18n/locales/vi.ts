@@ -40,6 +40,7 @@ const vi: Messages = {
   'settings.music': "Nhạc nền",
   'settings.language': "Ngôn ngữ",
   'settings.replay': "Xem lại hướng dẫn",
+  'settings.privacy': "Chính sách quyền riêng tư",
   'settings.reset': "Đặt lại dữ liệu",
   'settings.resetAsk': "Xoá toàn bộ tiến trình? Không thể hoàn tác.",
   'settings.resetConfirm': "Xoá hết",

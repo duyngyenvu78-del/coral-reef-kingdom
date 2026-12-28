@@ -1,14 +1,11 @@
-import { useEffect, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { useI18n } from '../i18n/I18nProvider.tsx';
+import { useBack } from './back.ts';
 import { CloseIcon } from './icons.tsx';
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const { t } = useI18n();
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useBack(onClose);
 
   return (
     <div className="veil" onClick={(e) => e.target === e.currentTarget && onClose()}>

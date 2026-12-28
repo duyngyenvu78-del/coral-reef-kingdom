@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { HIDE_MOCK_MONETIZATION } from '../ads/adConfig.ts';
 import { adsLeft, rewarded } from '../ads/ads.ts';
 import { sfx } from '../audio/audio.ts';
 import { buyItem, buySkin, equip, equippedKey, exchange, grantPremium, openChest, owns, premiumOwned, watchSkin, affordableSkins, type Loot } from '../game/economy.ts';
@@ -11,6 +12,7 @@ import type { Key } from '../i18n/locales/en.ts';
 import { UNIT_IDS } from '../render/reefArt.ts';
 import { boardThumb, paintFx, paintItem, unitCard } from '../render/skins.ts';
 import { getSave, updateSave, type Save } from '../storage.ts';
+import { OVERLAY, useBack } from './back.ts';
 import { FitText } from './FitText.tsx';
 import { useTapGuard } from './guard.ts';
 import { PearlIcon, ShellIcon, VideoIcon } from './icons.tsx';
@@ -19,7 +21,7 @@ import { Thumb } from './Thumb.tsx';
 import { useSave } from './useSave.ts';
 
 export type ShopTab = 'gear' | 'board' | 'unit' | 'fx' | 'packs';
-const TABS: ShopTab[] = ['gear', 'board', 'unit', 'fx', 'packs'];
+const TABS: ShopTab[] = ['gear', 'board', 'unit', 'fx', ...(HIDE_MOCK_MONETIZATION ? [] : (['packs'] as const))];
 
 const Cost = ({ price }: { price: Price }) => (
   <span className="price">
@@ -59,6 +61,8 @@ export function ShopModal({ tab: start = 'gear', onClose }: { tab?: ShopTab; onC
   const [toast, setToast] = useState<{ text: string; key: number } | null>(null);
   const [loot, setLoot] = useState<Loot | null>(null);
   const [asking, setAsking] = useState<{ id: PremiumId | Skin['id']; name: string } | null>(null);
+  useBack(() => setAsking(null), OVERLAY, !!asking);
+  useBack(() => setLoot(null), OVERLAY, !!loot);
   const say = (key: Key) => setToast({ text: t(key), key: performance.now() });
 
   useEffect(() => {
@@ -102,7 +106,7 @@ export function ShopModal({ tab: start = 'gear', onClose }: { tab?: ShopTab; onC
   };
 
   const skinCards = (kind: SkinKind) =>
-    SKINS.filter((k) => k.kind === kind).map((skin) => {
+    SKINS.filter((k) => k.kind === kind && !(HIDE_MOCK_MONETIZATION && k.premium && !owns(save, k.id))).map((skin) => {
       const mine = owns(save, skin.id);
       const worn = save[equippedKey[kind]] === skin.id;
       return (
@@ -125,7 +129,7 @@ export function ShopModal({ tab: start = 'gear', onClose }: { tab?: ShopTab; onC
               <button className="btn violet" data-act="buy" onClick={() => trade((s) => buySkin(s, skin.id))}>
                 <Cost price={skin.price!} />
               </button>
-              {skin.videos && (
+              {skin.videos && !HIDE_MOCK_MONETIZATION && (
                 <button className="btn teal" data-act="video" disabled={adsLeft(save, 'shopSkin') <= 0} onClick={() => watch(skin)}>
                   <VideoIcon />
                   <b>
@@ -173,7 +177,7 @@ export function ShopModal({ tab: start = 'gear', onClose }: { tab?: ShopTab; onC
       <div className="goods" key={tab}>
         {tab === 'gear' && (
           <>
-            {gifts.map((g) => {
+            {!HIDE_MOCK_MONETIZATION && gifts.map((g) => {
               const left = adsLeft(save, g.placement);
               return (
                 <article key={g.placement} className="good free" data-gift={g.currency}>

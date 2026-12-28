@@ -5,6 +5,9 @@ import { LanguageList } from './LanguageList.tsx';
 import { Modal } from './Modal.tsx';
 import { useSave } from './useSave.ts';
 
+/** URL tuyệt đối: trong app Android liên kết này mở bằng trình duyệt ngoài. */
+const PRIVACY_URL = 'https://coral-reef-kingdom.vercel.app/privacy.html';
+
 export function SettingsModal({ onClose, onReplay }: { onClose: () => void; onReplay: () => void }) {
   const { t, chooseAuto } = useI18n();
   const save = useSave();
@@ -61,6 +64,9 @@ export function SettingsModal({ onClose, onReplay }: { onClose: () => void; onRe
           {t('settings.reset')}
         </button>
       )}
+      <a className="privacy-link" href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
+        {t('settings.privacy')}
+      </a>
       {notice && (
         <p className="notice" role="status">
           {t(notice)}

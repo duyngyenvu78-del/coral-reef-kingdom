@@ -40,6 +40,7 @@ const ko: Messages = {
   'settings.music': "배경음악",
   'settings.language': "언어",
   'settings.replay': "튜토리얼 다시 보기",
+  'settings.privacy': "개인정보 처리방침",
   'settings.reset': "데이터 초기화",
   'settings.resetAsk': "모든 진행 상황을 지울까요? 되돌릴 수 없어요.",
   'settings.resetConfirm': "모두 삭제",

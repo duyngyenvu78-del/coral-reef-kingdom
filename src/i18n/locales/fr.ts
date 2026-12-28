@@ -137,6 +137,7 @@ const fr: Messages = {
   'battle.waveN': "Vague {n}",
   'battle.restart': "Recommencer",
   'battle.abandon': "Abandonner",
+  'battle.abandonAsk': "Abandonner ce combat ?",
   'army.level': "Niv.{n}",
   'army.upgrade': "Améliorer",
   'army.max': "Max",

@@ -137,6 +137,7 @@ const pt: Messages = {
   'battle.waveN': "Onda {n}",
   'battle.restart': "Reiniciar",
   'battle.abandon': "Desistir",
+  'battle.abandonAsk': "Desistir desta batalha?",
   'army.level': "Nv.{n}",
   'army.upgrade': "Evoluir",
   'army.max': "Máx.",

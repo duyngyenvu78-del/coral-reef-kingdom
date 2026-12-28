@@ -137,6 +137,7 @@ const th: Messages = {
   'battle.waveN': "คลื่น {n}",
   'battle.restart': "เริ่มใหม่",
   'battle.abandon': "ยอมแพ้",
+  'battle.abandonAsk': "ยอมแพ้การต่อสู้นี้?",
   'army.level': "Lv.{n}",
   'army.upgrade': "อัปเกรด",
   'army.max': "สูงสุด",

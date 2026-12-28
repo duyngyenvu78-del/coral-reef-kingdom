@@ -137,6 +137,7 @@ const es: Messages = {
   'battle.waveN': "Oleada {n}",
   'battle.restart': "Reiniciar",
   'battle.abandon': "Rendirse",
+  'battle.abandonAsk': "¿Rendirse en esta batalla?",
   'army.level': "Nv.{n}",
   'army.upgrade': "Mejorar",
   'army.max': "Máx.",

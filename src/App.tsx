@@ -52,7 +52,7 @@ export function App() {
         {screen.name === 'splash' && <SplashScreen onDone={toTitle} />}
         {screen.name === 'title' && <TitleScreen onPlay={play} onMap={toMap} onReplay={replay} />}
         {screen.name === 'map' && <MapScreen onBack={toTitle} onPlay={play} onReplay={replay} />}
-        {screen.name === 'battle' && <BattleScreen key={screen.run} stage={screen.stage} resume={screen.resume} onPlay={play} onMap={toMap} />}
+        {screen.name === 'battle' && <BattleScreen key={screen.run} stage={screen.stage} resume={screen.resume} onPlay={play} onMap={toMap} onHome={toTitle} />}
         <AdOverlay />
         {wiping && (
           <div className="wipe" aria-hidden="true">

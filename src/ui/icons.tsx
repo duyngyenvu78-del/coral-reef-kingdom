@@ -167,3 +167,30 @@ export const MissionIcon = () => (
     <path d="M9 5V3.500h6V5M8.500 11l1.500 1.500 2.500-3M8.500 17h7M15 11.500h1" />
   </Icon>
 );
+export const HomeIcon = () => (
+  <Icon>
+    <path d="M3 11.500 12 4l9 7.500" strokeWidth="2.8" />
+    <path d="M6 10.500V20h12v-9.500" />
+    <path d="M10 20v-5h4v5" fill="currentColor" />
+  </Icon>
+);
+export const RestartIcon = () => (
+  <Icon>
+    <path d="M20 12a8 8 0 1 1-2.6-5.900" strokeWidth="2.8" />
+    <path d="M19 2.500V7h-4.500" strokeWidth="2.8" />
+  </Icon>
+);
+export const FlagIcon = () => (
+  <Icon>
+    <path d="M5 21V4" strokeWidth="2.8" />
+    <path d="M5 5c4-2.500 7 2 13 0v9c-6 2-9-2.500-13 0z" fill="#fff" />
+  </Icon>
+);
+export const MusicIcon = ({ on }: { on: boolean }) => (
+  <Icon>
+    <path d="M9 18V6l10-2v12" />
+    <circle cx="6.500" cy="18" r="2.500" fill="currentColor" />
+    <circle cx="16.500" cy="16" r="2.500" fill="currentColor" />
+    {!on && <path d="M4 4l16 16" strokeWidth="3" />}
+  </Icon>
+);

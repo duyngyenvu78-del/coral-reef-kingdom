@@ -137,6 +137,7 @@ const de: Messages = {
   'battle.waveN': "Welle {n}",
   'battle.restart': "Neu starten",
   'battle.abandon': "Aufgeben",
+  'battle.abandonAsk': "Diesen Kampf aufgeben?",
   'army.level': "St.{n}",
   'army.upgrade': "Stärken",
   'army.max': "Max",

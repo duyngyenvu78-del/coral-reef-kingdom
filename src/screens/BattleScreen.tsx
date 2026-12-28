@@ -21,11 +21,10 @@ import { paintItem } from '../render/skins.ts';
 import { getSave, updateSave } from '../storage.ts';
 import { FitText } from '../ui/FitText.tsx';
 import { FtueHand, type Point } from '../ui/FtueHand.tsx';
-import {
-  CloseIcon, CrackIcon, InkIcon, LaunchIcon, PauseIcon, PearlIcon, RecoverIcon, ShellIcon, ShieldIcon, SummonIcon, TagIcon, TideIcon, VideoIcon, VortexIcon,
-} from '../ui/icons.tsx';
+import { CloseIcon, CrackIcon, InkIcon, LaunchIcon, PauseIcon, PearlIcon, RecoverIcon, ShellIcon, ShieldIcon, SummonIcon, TagIcon, TideIcon, VideoIcon, VortexIcon, HomeIcon, MapIcon, RestartIcon } from '../ui/icons.tsx';
 import { useTapGuard } from '../ui/guard.ts';
 import { Thumb } from '../ui/Thumb.tsx';
+import { PauseModal } from '../ui/PauseModal.tsx';
 import { useSave } from '../ui/useSave.ts';
 
 const DT = 1 / 30;
@@ -155,7 +154,7 @@ function feedback(e: BattleEvent, view: ReturnType<typeof createBattleView>, hit
   }
 }
 
-export function BattleScreen({ stage, resume, onPlay, onMap }: { stage: string; resume: boolean; onPlay: (stage: string) => void; onMap: () => void }) {
+export function BattleScreen({ stage, resume, onPlay, onMap, onHome }: { stage: string; resume: boolean; onPlay: (stage: string) => void; onMap: () => void; onHome: () => void }) {
   const { t, locale } = useI18n();
   const save = useSave();
   const level = levelById(stage)!;
@@ -778,53 +777,30 @@ export function BattleScreen({ stage, resume, onPlay, onMap }: { stage: string; 
       )}
 
       {paused && !result && (
-        <div className="veil">
-          <div className="modal card" role="dialog" aria-modal="true" aria-label={t('battle.paused')}>
-            <header>
-              <h2>{t('battle.paused')}</h2>
-            </header>
-            <div className="modal-body">
-              <button className="btn teal wide" onClick={() => setPaused(false)}>
-                {t('battle.resume')}
-              </button>
-              <button
-                className="btn gold wide"
-                data-act="restart"
-                onClick={() => {
-                  discard();
-                  onPlay(stage);
-                }}
-              >
-                {t('battle.restart')}
-              </button>
-              <button
-                className="btn pale wide"
-                data-act="map"
-                onClick={() => {
-                  persist(b);
-                  onMap();
-                }}
-              >
-                {t('btn.map')}
-              </button>
-              <button
-                className="btn coral wide"
-                data-act="abandon"
-                onClick={() => {
-                  discard();
-                  onMap();
-                }}
-              >
-                {t('battle.abandon')}
-              </button>
-            </div>
-          </div>
-        </div>
+        <PauseModal
+          onResume={() => setPaused(false)}
+          onRestart={() => {
+            discard();
+            onPlay(stage);
+          }}
+          onMap={() => {
+            persist(b);
+            onMap();
+          }}
+          onHome={() => {
+            persist(b);
+            onHome();
+          }}
+          onAbandon={() => {
+            discard();
+            onMap();
+          }}
+        />
       )}
 
       {result && (
         <div className="veil">
-          <div className={`modal card result ${result.won ? 'won' : 'lost'}`} role="dialog" aria-modal="true" aria-label={t(result.endless ? 'endless.over' : result.won ? 'battle.win' : 'battle.lose')}>
+          <div className={`modal card ocean result ${result.won ? 'won' : 'lost'}`} role="dialog" aria-modal="true" aria-label={t(result.endless ? 'endless.over' : result.won ? 'battle.win' : 'battle.lose')}>
             <header>
               <h2>
                 <FitText text={t(result.endless ? 'endless.over' : result.won ? 'battle.win' : 'battle.lose')} />
@@ -881,16 +857,25 @@ export function BattleScreen({ stage, resume, onPlay, onMap }: { stage: string; 
               )}
               {result.doubled && <p className="notice">{t('ad.doubled')}</p>}
               {result.won && levelById(next) && (
-                <button className="btn coral wide" data-act="next" onClick={() => leave(() => onPlay(next))}>
-                  {t(next === 'endless' ? 'endless.short' : 'battle.next')}
+                <button className="btn gold wide primary" data-act="next" onClick={() => leave(() => onPlay(next))}>
+                  <LaunchIcon />
+                  <FitText text={t(next === 'endless' ? 'endless.short' : 'battle.next')} />
                 </button>
               )}
-              <button className={`btn wide ${result.won ? 'gold' : 'coral'}`} data-act="retry" onClick={() => leave(() => onPlay(stage))}>
-                {t('battle.retry')}
-              </button>
-              <button className="btn pale wide" data-act="map" onClick={() => leave(onMap)}>
-                {t('btn.map')}
-              </button>
+              <div className="tiles">
+                <button className={`btn stack tile ${result.won ? 'teal' : 'coral'}`} data-act="retry" onClick={() => leave(() => onPlay(stage))}>
+                  <RestartIcon />
+                  <FitText text={t('battle.retry')} />
+                </button>
+                <button className="btn violet stack tile" data-act="map" onClick={() => leave(onMap)}>
+                  <MapIcon />
+                  <FitText text={t('btn.map')} />
+                </button>
+                <button className="btn pale stack tile" data-act="home" onClick={() => leave(onHome)}>
+                  <HomeIcon />
+                  <FitText text={t('btn.home')} />
+                </button>
+              </div>
             </div>
           </div>
         </div>

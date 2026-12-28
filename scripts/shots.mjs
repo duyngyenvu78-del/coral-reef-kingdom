@@ -350,7 +350,7 @@ await run(OUT, async ({ base, send, evaluate, waitFor, tap, click, shot, step, r
     await click('[data-act="next"]');
     await waitFor(`__battle.state.level.id==='1-3'`);
     await click('[aria-label="Tạm dừng"]');
-    await click('.modal-body .pale');
+    await click('[data-act="map"]');
     await waitFor(`document.querySelector('.map')`);
     await sleep(500);
     await click('[aria-label="Quay lại"]');
@@ -608,6 +608,7 @@ await run(OUT, async ({ base, send, evaluate, waitFor, tap, click, shot, step, r
     await layout();
     await shot('390-pause');
     await click('[data-act="abandon"]');
+    await click('[data-act="abandon-yes"]');
     await waitFor(`document.querySelector('.map')`);
     assert((await saved()).activeBattle === null, 'chưa xoá');
   });
@@ -661,7 +662,7 @@ await run(OUT, async ({ base, send, evaluate, waitFor, tap, click, shot, step, r
     await sleep(500);
     await layout();
     await shot('375-ja-pause');
-    await click('.modal-body .teal');
+    await click('[data-act="resume"]');
     await state('(b.queue=[],b.enemies=[],1)');
     await waitFor(`document.querySelectorAll('.blessing').length===3`);
     await sleep(500);

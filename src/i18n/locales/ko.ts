@@ -137,6 +137,7 @@ const ko: Messages = {
   'battle.waveN': "웨이브 {n}",
   'battle.restart': "다시 시작",
   'battle.abandon': "포기",
+  'battle.abandonAsk': "이 전투를 포기할까요?",
   'army.level': "Lv.{n}",
   'army.upgrade': "강화",
   'army.max': "최대",

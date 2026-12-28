@@ -137,6 +137,7 @@ const id: Messages = {
   'battle.waveN': "Gelombang {n}",
   'battle.restart': "Ulangi",
   'battle.abandon': "Menyerah",
+  'battle.abandonAsk': "Menyerah di pertempuran ini?",
   'army.level': "Lv.{n}",
   'army.upgrade': "Tingkatkan",
   'army.max': "Maks",

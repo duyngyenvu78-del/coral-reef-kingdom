@@ -137,6 +137,7 @@ const ja: Messages = {
   'battle.waveN': "第{n}波",
   'battle.restart': "やり直す",
   'battle.abandon': "あきらめる",
+  'battle.abandonAsk': "このバトルをあきらめる？",
   'army.level': "Lv.{n}",
   'army.upgrade': "強化",
   'army.max': "最大",

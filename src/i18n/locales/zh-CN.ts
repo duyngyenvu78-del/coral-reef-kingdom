@@ -137,6 +137,7 @@ const zhCN: Messages = {
   'battle.waveN': "第{n}波",
   'battle.restart': "重新开始",
   'battle.abandon': "放弃",
+  'battle.abandonAsk': "放弃这场战斗？",
   'army.level': "Lv.{n}",
   'army.upgrade': "升级",
   'army.max': "满级",

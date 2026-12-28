@@ -347,6 +347,34 @@ button:focus-visible { outline: 3px solid #fff27a; outline-offset: 2px; }
 .big-stars span:nth-child(2) { translate: 0 -8px; animation-delay: 0.15s; }
 .big-stars span:nth-child(3) { animation-delay: 0.3s; }
 .lost .big-stars { display: none; }
+
+/* ── Bảng trong trận: kính biển sâu, khung đá san hô vát, ngọc trai ── */
+.card.ocean { position: relative; color: #fff; border: 6px solid transparent; border-radius: 30px; background: linear-gradient(170deg, #2a93a6, #11607f 45%, #093a63) padding-box, linear-gradient(160deg, #fff3e2, #f0b39c 30%, #c57f9a 65%, #7d5a92) border-box; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), inset 0 -10px 18px rgba(2, 24, 50, 0.45), 0 0 0 1.5px rgba(255, 244, 230, 0.8), 0 7px 0 #533a6b, 0 20px 34px rgba(0, 10, 30, 0.55); }
+.card.ocean::before, .card.ocean::after { content: ''; position: absolute; bottom: -9px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff, #e9d8f4 50%, #8a78ba); box-shadow: 0 3px 5px rgba(0, 10, 30, 0.45); }
+.card.ocean::before { left: 10px; }
+.card.ocean::after { right: 10px; }
+.ocean h2 { color: #fff; text-shadow: 0 2px 0 #07355a, 0 3px 10px rgba(0, 20, 45, 0.6); }
+.ocean .notice { color: #baffee; }
+.ocean .btn { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.8), inset 0 -5px 0 rgba(3, 30, 60, 0.22), 0 4px 0 var(--edge), 0 9px 14px rgba(0, 14, 34, 0.45); }
+.ocean .btn:active { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.8), 0 1px 0 var(--edge); }
+.ocean .record { color: #23306e; }
+.pause > header { position: relative; justify-content: center; padding: 14px 58px 8px; }
+.pause > header h2 { width: 100%; }
+.pause > header .btn { position: absolute; top: 10px; right: 10px; }
+.pause, .result { max-width: 360px; }
+.ocean .modal-body { gap: 13px; padding: 4px 14px 20px; }
+.quick-row { display: flex; justify-content: center; gap: 18px; }
+.quick { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; color: #d5e6ee; background: radial-gradient(circle at 34% 28%, #6f8fa0, #35566c 70%); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -5px 0 rgba(3, 20, 40, 0.35), 0 4px 0 #142f45, 0 8px 12px rgba(0, 14, 34, 0.45); }
+.quick.on { color: #fff; background: radial-gradient(circle at 34% 28%, #a8fbe6, #17aa9d 68%); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.85), inset 0 -5px 0 rgba(3, 60, 70, 0.35), 0 4px 0 #0a6d6c, 0 0 14px rgba(130, 255, 230, 0.55); }
+.quick svg { width: 28px; height: 28px; }
+.btn.primary { min-height: 62px; border-radius: 24px; font-size: 21px; gap: 10px; }
+.btn.primary .fit { width: auto; min-width: 0; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.btn.tile { min-width: 0; min-height: 70px; padding: 8px 4px 9px; gap: 3px; font-size: 14px; }
+.btn.tile svg { width: 26px; height: 26px; }
+.btn.quit { align-self: center; min-width: 150px; min-height: 44px; font-size: 14px; }
+.btn.pale.quit { color: #a3203f; }
+.ocean .confirm { color: #7a1c34; }
 .rewards { display: flex; justify-content: center; gap: 10px; margin-bottom: 4px; }
 
 /* ── Modal ── */

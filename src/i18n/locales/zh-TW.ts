@@ -137,6 +137,7 @@ const zhTW: Messages = {
   'battle.waveN': "第{n}波",
   'battle.restart': "重新開始",
   'battle.abandon': "放棄",
+  'battle.abandonAsk': "放棄這場戰鬥？",
   'army.level': "Lv.{n}",
   'army.upgrade': "升級",
   'army.max': "滿級",

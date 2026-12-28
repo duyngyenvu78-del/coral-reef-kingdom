@@ -135,6 +135,7 @@ const en = {
   'battle.waveN': "Wave {n}",
   'battle.restart': "Restart",
   'battle.abandon': "Give up",
+  'battle.abandonAsk': "Give up this battle?",
   'army.level': "Lv.{n}",
   'army.upgrade': "Upgrade",
   'army.max': "Max",

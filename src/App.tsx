@@ -4,9 +4,9 @@ import { BattleScreen } from './screens/BattleScreen.tsx';
 import { MapScreen } from './screens/MapScreen.tsx';
 import { SplashScreen } from './screens/SplashScreen.tsx';
 import { TitleScreen } from './screens/TitleScreen.tsx';
-import { updateSave } from './storage.ts';
+import { getSave, updateSave } from './storage.ts';
 
-type Screen = { name: 'splash' | 'title' | 'map' } | { name: 'battle'; stage: string; run: number };
+type Screen = { name: 'splash' | 'title' | 'map' } | { name: 'battle'; stage: string; run: number; resume: boolean };
 
 /** Chuyển cảnh bọt nước 0.35s; đổi màn ở giữa hiệu ứng. */
 const WIPE_MS = 350;
@@ -37,9 +37,11 @@ export function App() {
   const toTitle = useCallback(() => go({ name: 'title' }), [go]);
   const toMap = () => go({ name: 'map' });
   // `run` đổi mỗi lần để Thử lại dựng trận mới.
-  const play = (stage: string) => go({ name: 'battle', stage, run: ++runs.current });
+  // Đúng màn đang dở thì nối lại; Thử lại/Chơi lại đã xoá bản lưu nên dựng trận mới.
+  const play = (stage: string) => go({ name: 'battle', stage, run: ++runs.current, resume: getSave().activeBattle?.stageId === stage });
   const replay = () => {
-    updateSave({ ftueDone: false });
+    // Bỏ trận 1-1 đang dở (nếu có) để hướng dẫn chạy lại từ đầu.
+    updateSave({ ftueDone: false, ...(getSave().activeBattle?.stageId === '1-1' ? { activeBattle: null } : null) });
     play('1-1');
   };
 
@@ -49,7 +51,7 @@ export function App() {
         {screen.name === 'splash' && <SplashScreen onDone={toTitle} />}
         {screen.name === 'title' && <TitleScreen onPlay={play} onMap={toMap} onReplay={replay} />}
         {screen.name === 'map' && <MapScreen onBack={toTitle} onPlay={play} onReplay={replay} />}
-        {screen.name === 'battle' && <BattleScreen key={screen.run} stage={screen.stage} onPlay={play} onMap={toMap} />}
+        {screen.name === 'battle' && <BattleScreen key={screen.run} stage={screen.stage} resume={screen.resume} onPlay={play} onMap={toMap} />}
         {wiping && (
           <div className="wipe" aria-hidden="true">
             {BUBBLES.map((style, i) => (

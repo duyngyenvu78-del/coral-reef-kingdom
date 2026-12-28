@@ -4,8 +4,9 @@
  */
 import { CELLS, COLS, ROWS, SPAWN_Y, type Battle, type BattleEvent, type Enemy, type Unit } from '../game/reefTypes.ts';
 import { ENEMY_SPECS } from '../game/reefUnits.ts';
-import { canMerge, maxHpOf, mergeableCells } from '../game/reefEngine.ts';
-import { backdrop, farReef, surface, type Rect } from './oceanScene.ts';
+import { canMerge, flanking, isArmored, maxHpOf, mergeableCells } from '../game/reefEngine.ts';
+import { chapterOf } from '../game/reefWaves.ts';
+import { backdrop, farReef, surface, THEMES, type Rect } from './oceanScene.ts';
 import {
   anemone, brainCoral, contactShadow, CORAL, coralBranch, ellipse, ENEMY_PAINTERS, gloss, paintUnit, pearl,
   pedestal, rng, rock, solid, sparkle, tierBack, TIER_TONES, tierFront, type Ctx, type EnemyArt, type UnitId,
@@ -47,6 +48,7 @@ interface Anim {
 
 const LIFE: Partial<Record<BattleEvent['type'], number>> = {
   beam: 0.3, bounce: 0.25, bolt: 0.28, ink: 0.55, smash: 0.35, bump: 0.25, zap: 0.45, damage: 0.65, armorBreak: 0.5,
+  shellBreak: 0.6, inkSpray: 0.5, wipe: 0.55, phase: 1.3, stunWave: 0.7, pulse: 0.7,
   death: 0.6, merge: 0.6, summon: 0.45, sell: 0.6, econ: 1.1, vortex: 0.9, shield: 0.9, gateHit: 0.35, unitDown: 0.6,
 };
 
@@ -93,15 +95,14 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
 
   function drawStill(k: Ctx, battle: Battle) {
     const { cell, boardTop, laneTop, stage, cx, rowH } = geo;
-    backdrop(k, W, H);
-    farReef(k, W, H, laneTop + (boardTop - laneTop) * 0.28);
+    const chapter = chapterOf(battle.level.id);
+    const theme = THEMES[chapter];
+    backdrop(k, W, H, theme);
+    farReef(k, W, H, laneTop + (boardTop - laneTop) * 0.28, theme);
     // đáy biển: đường tiến quân có chiều sâu
     const floor = k.createLinearGradient(0, laneTop, 0, H);
     floor.addColorStop(0, 'rgba(8,76,118,0)');
-    floor.addColorStop(0.18, '#1b7c95');
-    floor.addColorStop(0.45, '#7ec4a8');
-    floor.addColorStop(0.7, '#d3dcae');
-    floor.addColorStop(1, '#4a9a90');
+    [0.18, 0.45, 0.7, 1].forEach((at, i) => floor.addColorStop(at, theme.floor[i]));
     k.fillStyle = floor;
     k.fillRect(0, laneTop, W, H - laneTop);
     for (let col = 0; col < COLS; col++) {
@@ -112,7 +113,7 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
       k.lineTo(sx(col + 0.1, 0), sy(0));
       const lane = k.createLinearGradient(0, sy(SPAWN_Y), 0, sy(0));
       lane.addColorStop(0, 'rgba(255,255,230,0)');
-      lane.addColorStop(1, `rgba(255,250,215,${col % 2 ? 0.2 : 0.32})`);
+      lane.addColorStop(1, `rgba(${chapter === 5 ? '150,170,255' : '255,250,215'},${col % 2 ? 0.2 : 0.32})`);
       k.fillStyle = lane;
       k.fill();
     }
@@ -126,7 +127,9 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     // san hô hai bên đường
     const u = cell / 74;
     const edge = cell * 2.75;
-    const tones = [CORAL.pink, CORAL.teal, CORAL.violet, CORAL.orange];
+    const tones = chapter === 3 ? [CORAL.orange, CORAL.gold, CORAL.pink, CORAL.orange] : [CORAL.pink, CORAL.teal, CORAL.violet, CORAL.orange];
+    if (chapter === 3) cliffs(k);
+    if (chapter === 4) columns(k);
     for (let i = 0; i < 6; i++) {
       const side = i % 2 ? 1 : -1;
       const y = SPAWN_Y * (0.85 - Math.floor(i / 2) * 0.33);
@@ -227,6 +230,37 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     k.restore();
   }
 
+  /** Chương 3: vách đá hẻm núi hai bên, rêu phát sáng. */
+  function cliffs(k: Ctx) {
+    const { laneTop, boardTop, cell } = geo;
+    for (const side of [-1, 1]) {
+      const edge = side < 0 ? 0 : W;
+      for (let i = 0; i < 4; i++) {
+        const y = laneTop + ((boardTop - laneTop) * (i + 0.6)) / 4;
+        const r = cell * (0.55 + (i % 2) * 0.2);
+        solid(k, ellipse(edge - side * r * 0.15, y, r * 0.75, r), ['#e9b694', '#9a5f62', '#4a2c48'], [edge - r, y - r, r * 2, r * 2], 4);
+        for (const [dx, dy] of [[0.35, -0.5], [0.5, 0.1], [0.2, 0.45]])
+          solid(k, ellipse(edge - side * r * dx, y + r * dy, r * 0.12, r * 0.07), ['#f2ffc0', '#8fdc62', '#2f7a44'], [edge - side * r * dx - 8, y + r * dy - 5, 16, 10], 0);
+      }
+    }
+  }
+
+  /** Chương 4: cột đá chìm mạ vàng, cái đứng cái gãy. */
+  function columns(k: Ctx) {
+    const { boardTop, laneTop, cell, cx, stage } = geo;
+    for (const side of [-1, 1])
+      for (let i = 0; i < 2; i++) {
+        const x = cx + side * Math.min(W / 2 - cell * 0.16, stage.w / 2 - cell * 0.05 - i * cell * 0.1);
+        const base = laneTop + (boardTop - laneTop) * (0.55 + i * 0.38);
+        const h = cell * (i ? 0.9 : 1.5);
+        const w = cell * 0.3;
+        contactShadow(k, x, base, w, w * 0.4);
+        solid(k, (p) => { p.beginPath(); p.roundRect(x - w / 2, base - h, w, h, 4); }, ['#eef0d8', '#8fa4a4', '#3c566a'], [x - w / 2, base - h, w, h], 3);
+        for (const y of [base - h, base])
+          solid(k, (p) => { p.beginPath(); p.roundRect(x - w * 0.72, y - cell * 0.07, w * 1.44, cell * 0.14, 4); }, ['#fff0b4', '#d3ad55', '#70552a'], [x - w, y - 8, w * 2, 16], 2);
+      }
+  }
+
   function shellTile(k: Ctx, x: number, y: number, size: number) {
     contactShadow(k, x, y + size * 0.14, size * 0.42, size * 0.12);
     // nắp mở hé phía sau
@@ -273,18 +307,30 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     return sprite;
   }
 
-  function enemySprite(kind: EnemyArt) {
-    let sprite = sprites.get(kind);
+  /** Boss thu nhỏ khi đường tiến quân ngắn (iPad ngang) để không chui dưới thanh máu. */
+  const bossSize = () => Math.min(1.75, Math.max(1.05, (geo.boardTop - geo.laneTop - 50) / (geo.cell * 1.35)));
+
+  function enemySprite(kind: EnemyArt, tint?: string) {
+    const key = tint ? `${kind}:${tint}` : kind;
+    let sprite = sprites.get(key);
     if (sprite) return sprite;
     const s = geo.cell;
-    const big = kind === 'emperor' ? 1.8 : kind === 'crablet' ? 0.55 : 0.86;
+    const boss = kind === 'ancient2' || !!ENEMY_SPECS[kind as Enemy['kind']].boss;
+    const big = boss ? bossSize() : kind === 'crablet' || kind === 'shard' ? 0.55 : kind === 'hammerShark' || kind === 'hermit' ? 0.98 : 0.86;
     const [el, k] = surface(s * big * 1.5, s * big * 1.5, dpr);
     k.translate(s * big * 0.75, s * big * 1.28);
     k.scale((s * big) / 100, (s * big) / 100);
     const webp = getSprite('units', kind);
     if (webp) k.drawImage(webp, -50, -100, 100, 100);
     else ENEMY_PAINTERS[kind](k);
-    sprites.set(kind, (sprite = el));
+    if (tint) {
+      // Phủ màu chỉ lên phần đã vẽ.
+      k.setTransform(1, 0, 0, 1, 0, 0);
+      k.globalCompositeOperation = 'source-atop';
+      k.fillStyle = tint;
+      k.fillRect(0, 0, el.width, el.height);
+    }
+    sprites.set(key, (sprite = el));
     return sprite;
   }
 
@@ -379,22 +425,75 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     c.fill();
   }
 
+  function tentacles(x: number, y: number, s: number, now: number, mutant: boolean) {
+    c.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const side = i < 3 ? -1 : 1;
+      const k = i % 3;
+      const wave = Math.sin(now * 3 + i * 1.7) * s * 0.18;
+      const x1 = x + side * s * (0.55 + k * 0.28);
+      const y1 = y - s * (0.55 - k * 0.3) + wave;
+      for (const [width, color] of [[s * 0.2, mutant ? '#14604f' : '#3c1470'], [s * 0.1, mutant ? '#4fe0b4' : '#a659e0']] as const) {
+        c.strokeStyle = color;
+        c.lineWidth = width;
+        c.beginPath();
+        c.moveTo(x + side * s * 0.3, y - s * 0.4);
+        c.quadraticCurveTo(x + side * s * (0.75 + k * 0.1), y - s * (0.1 - k * 0.12) - wave, x1, y1);
+        c.stroke();
+      }
+    }
+  }
+
+  function inkDrop(x: number, y: number, r: number) {
+    solid(c, (k) => {
+      k.beginPath();
+      k.moveTo(x, y - r * 1.5);
+      k.bezierCurveTo(x + r * 1.3, y, x + r, y + r, x, y + r);
+      k.bezierCurveTo(x - r, y + r, x - r * 1.3, y, x, y - r * 1.5);
+    }, ['#f1c8ff', '#8a3fd8', '#3c1478'], [x - r, y - r * 1.5, r * 2, r * 2.5], 1.5);
+    c.fillStyle = 'rgba(255,255,255,.85)';
+    ellipse(x - r * 0.35, y - r * 0.1, r * 0.22, r * 0.34)(c);
+    c.fill();
+  }
+
+  function brokenShield(x: number, y: number, r: number) {
+    stoneShield(x, y, r);
+    c.strokeStyle = '#ff5a4a';
+    c.lineWidth = r * 0.28;
+    c.beginPath();
+    c.moveTo(x - r * 0.2, y - r);
+    c.lineTo(x + r * 0.25, y - r * 0.2);
+    c.lineTo(x - r * 0.15, y + r * 0.3);
+    c.lineTo(x + r * 0.15, y + r);
+    c.stroke();
+  }
+
   function drawEnemy(e: Enemy, now: number, battle: Battle) {
     const s = geo.cell * persp(e.y);
     const k = s / geo.cell;
-    const sprite = enemySprite(e.kind);
+    const spec = ENEMY_SPECS[e.kind];
+    const art: EnemyArt = e.kind === 'ancient' && e.phase === 2 ? 'ancient2' : e.kind;
+    const sprite = enemySprite(art);
     const w = sprite.width / dpr;
     const h = sprite.height / dpr;
-    const x = sx(e.x, e.y);
+    // Cua Hoàng Đế: còn mai (chưa dính mực) thì rực đỏ cam, dính mực thì sẫm và nứt.
+    const shelled = e.kind === 'emperor' && !e.slow;
+    const cracked = e.kind === 'emperor' && e.slow > 0;
+    const x = sx(e.x, e.y) + (cracked ? Math.sin(now * 46) * s * 0.025 : 0);
     // Boss cao: không cho đầu chui lên thanh máu Boss và HUD.
-    const floor = e.kind === 'emperor' ? geo.laneTop + 34 + s * 1.7 : -Infinity;
+    const floor = spec.boss ? geo.laneTop + (geo.boardTop - geo.laneTop < 170 ? 36 : 46) + s * bossSize() * 0.98 : -Infinity;
     const y = Math.max(floor, sy(e.y) + s * 0.32);
-    const spec = ENEMY_SPECS[e.kind];
-    const dashing = e.kind === 'swordfish' && !e.slow && e.age > 2.2;
+    const dashing = !!spec.dash && !spec.boss && !e.slow && e.age > 2.2;
     const lunge = Math.max(0, 1 - (battle.time - e.attackedAt) / 0.2) * s * 0.14;
-    const hop = e.freeze > 0 ? 0 : Math.abs(Math.sin(now * (e.kind === 'jelly' ? 3 : 7) + e.id)) * s * (e.kind === 'jelly' ? 0.14 : 0.05);
+    const u = spec.boss ? s * (bossSize() / 1.75) : s;
+    const floaty = e.kind === 'jelly' || e.kind === 'octoLord';
+    const hop = e.freeze > 0 ? 0 : Math.abs(Math.sin(now * (floaty ? 3 : spec.boss ? 4 : 7) + e.id)) * s * (floaty ? 0.14 : 0.05);
     // vùng bóng đổ khi quái bơi vào
     contactShadow(c, x + 4, y, s * spec.size * 1.3, s * spec.size * 0.45, 0.42);
+    // quầng sáng nhận diện: Boss biến dị, pha 2, và quái ở vực tối
+    const halo = e.mutant ? '120,255,190' : e.phase === 2 ? '255,80,170' : chapterOf(battle.level.id) === 5 ? '130,235,255' : null;
+    if (halo) glow(x, y - s * spec.size, s * spec.size * 1.9, halo, spec.boss ? 0.5 + Math.sin(now * 4) * 0.15 : 0.3);
+    if (shelled) glow(x, y - u * 0.75, u * 1.6, '255,110,30', 0.75 + Math.sin(now * 5) * 0.15);
     if (dashing) {
       c.strokeStyle = 'rgba(225,255,255,.7)';
       c.lineCap = 'round';
@@ -406,36 +505,83 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
         c.stroke();
       }
     }
+    if (e.kind === 'octoLord') tentacles(x, y - hop, u, now, e.mutant);
     c.save();
     c.translate(x, y - hop + lunge);
     c.rotate(e.freeze > 0 ? 0 : Math.sin(now * 6 + e.id) * 0.05);
-    const born = Math.min(1, e.age / 0.5);
-    c.globalAlpha = born;
+    c.globalAlpha = Math.min(1, e.age / 0.5);
     const sw = w * k;
     const sh = h * k;
-    c.drawImage(sprite, -sw / 2, -sh * 0.853, sw, sh);
+    const paint = (image: HTMLCanvasElement, grow = 1) => c.drawImage(image, (-sw * grow) / 2, -sh * grow * 0.853, sw * grow, sh * grow);
+    // Lớp mai cứng: bóng đỏ cam phình ra quanh thân.
+    if (shelled) paint(enemySprite(art, '#ff7a1e'), 1.09);
+    paint(sprite);
+    if (cracked) {
+      c.globalAlpha = 0.45;
+      paint(enemySprite(art, '#2a0a4a'));
+      c.globalAlpha = 1;
+    }
+    if (e.mutant) {
+      c.globalAlpha = 0.28;
+      paint(enemySprite(art, '#2dffa0'));
+      c.globalAlpha = 1;
+    }
     if (battle.time - e.hitAt < 0.08) {
       c.globalCompositeOperation = 'lighter';
       c.globalAlpha = 0.55;
-      c.drawImage(sprite, -sw / 2, -sh * 0.853, sw, sh);
+      paint(sprite);
     }
     c.restore();
+    if (cracked) {
+      for (const [i, [dx0, dy0, dx1, dy1]] of [[-0.55, -1.15, -0.1, -0.55], [0.5, -1.1, 0.12, -0.7], [-0.05, -1.3, 0.05, -0.85]].entries())
+        zigzag(x + dx0 * s, y + dy0 * s, x + dx1 * s, y + dy1 * s, e.id * 7 + i + Math.floor(now * 8) % 2, 1.6, 'rgba(255,50,60,.85)');
+      for (let i = 0; i < 6; i++) {
+        const p = (now * 1.8 + i / 6) % 1;
+        const a = i * 1.9 + e.id;
+        sparkle(c, x + Math.cos(a) * u * (0.5 + p * 0.6), y - u * 0.75 + Math.sin(a) * u * (0.4 + p * 0.5), u * 0.08 * (1 - p), 1 - p);
+      }
+      inkDrop(x + u * 0.8, y - u * 1.35, u * 0.17);
+    }
+    if (shelled) {
+      c.strokeStyle = `rgba(255,205,120,${0.7 + Math.sin(now * 6) * 0.25})`;
+      c.lineWidth = 3.5;
+      ellipse(x, y - u * 0.75, u * 1.15, u * 0.95)(c);
+      c.stroke();
+      stoneShield(x + u * 0.82, y - u * 1.38, u * 0.22);
+    }
+    if (e.guard > 0) {
+      c.strokeStyle = 'rgba(255,255,255,.9)';
+      c.lineWidth = 4;
+      ellipse(x, y - u * 0.8, u * (1.1 + e.guard * 0.3), u * (0.95 + e.guard * 0.25))(c);
+      c.stroke();
+    }
     if (e.freeze > 0 || e.slow > 0) {
       c.fillStyle = e.freeze > 0 ? 'rgba(190,240,255,.5)' : 'rgba(150,90,230,.45)';
       ellipse(x, y - s * 0.04, s * spec.size * 1.1, s * 0.11)(c);
       c.fill();
       if (e.freeze > 0) sparkle(c, x + s * 0.2, y - s * 0.6, s * 0.12, 0.95);
     }
-    if (e.shield > 0) {
-      c.strokeStyle = `rgba(150,240,255,${0.45 + (e.shield / e.maxShield) * 0.4})`;
-      c.lineWidth = 3;
-      ellipse(x, y - s * 0.75, s * 1.15, s * 0.95)(c);
-      c.stroke();
-    }
-    if (e.kind === 'emperor') return;
-    const top = y - s * (e.kind === 'crablet' ? 0.55 : 0.92);
+    if (spec.boss) return;
+    const top = y - s * (e.kind === 'crablet' || e.kind === 'shard' ? 0.55 : 0.98);
     if (e.hp < e.maxHp) bar(x, top, s * 0.56, 5, e.hp / e.maxHp, '#ffb3a6', '#ea3d55');
-    if (spec.armored) stoneShield(x - s * 0.4, top + 3, s * 0.14);
+    // Vỏ Ốc Mượn Hồn: thanh giáp xám; vỡ rồi thì hiện khiên nứt đỏ.
+    if (e.maxShield > 0) {
+      if (e.shield > 0) {
+        bar(x, top - 7, s * 0.56, 4, e.shield / e.maxShield, '#ffffff', '#8fb0c4');
+        stoneShield(x - s * 0.4, top, s * 0.15);
+      } else brokenShield(x - s * 0.4, top, s * 0.15);
+    } else if (isArmored(e)) stoneShield(x - s * 0.4, top + 3, s * 0.14);
+  }
+
+  function glow(x: number, y: number, r: number, rgb: string, alpha: number) {
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${rgb},${alpha})`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    c.fillStyle = g;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+    c.restore();
   }
 
   function stoneShield(x: number, y: number, r: number) {
@@ -505,11 +651,12 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
       c.globalCompositeOperation = 'lighter';
       zigzag(sx(e.x, e.y), sy(e.y), sx(e.x1, e.y1), sy(e.y1), fx.seed, e.type === 'bolt' ? 3 : 2, e.type === 'bolt' ? 'rgba(180,120,255,.6)' : 'rgba(255,200,70,.6)');
     } else if (e.type === 'ink') {
+      c.globalAlpha *= 0.65;
       const x = sx(e.x, e.y), y = sy(e.y);
       const r = e.radius * s * (0.45 + 0.55 * Math.min(1, p * 3));
       const g = c.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, 'rgba(110,40,190,.85)');
-      g.addColorStop(0.65, 'rgba(150,70,220,.6)');
+      g.addColorStop(0, 'rgba(110,40,190,.62)');
+      g.addColorStop(0.65, 'rgba(150,70,220,.4)');
       g.addColorStop(1, 'rgba(190,130,250,0)');
       c.fillStyle = g;
       c.translate(x, y);
@@ -597,6 +744,46 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
         c.ellipse(x, y - i * 5, r, r * 0.45, 0, a, a + 4.2);
         c.stroke();
       }
+    } else if (e.type === 'shellBreak') {
+      const x = sx(e.x, e.y), y = sy(e.y) - s * 0.2;
+      const rand = rng(fx.seed);
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * TAU + rand();
+        const d = s * (0.2 + p * (0.5 + rand() * 0.5));
+        const r = s * (0.05 + rand() * 0.07) * (1 - p * 0.5);
+        const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d * 0.7 + p * p * s * 0.6;
+        solid(c, ellipse(px, py, r, r * 0.75, a), ['#e8dccd', '#9c8f86', '#4a3f52'], [px - r, py - r, r * 2, r * 2], 1);
+      }
+      brokenShield(x, y - s * 0.55 - p * s * 0.3, s * 0.2);
+    } else if (e.type === 'inkSpray') {
+      const x0 = sx(e.x, e.y), y0 = sy(e.y) - s * 0.5;
+      for (const cell of e.cells) {
+        const to = cellPos(cell);
+        const x = x0 + (to.x - x0) * p, y = y0 + (to.y - y0) * p - Math.sin(p * Math.PI) * s;
+        solid(c, ellipse(x, y, s * 0.16, s * 0.16), ['#5a3a86', '#24103c', '#0c0518'], [x - s * 0.16, y - s * 0.16, s * 0.32, s * 0.32], 2);
+      }
+    } else if (e.type === 'wipe') {
+      const at = cellPos(e.cell);
+      burst(at.x, at.y, p, at.size * 0.8, fx.seed, 16);
+      sparkle(c, at.x, at.y - p * s * 0.3, s * 0.3, fade);
+    } else if (e.type === 'phase' || e.type === 'stunWave' || e.type === 'pulse') {
+      c.globalCompositeOperation = 'lighter';
+      const whole = e.type === 'pulse';
+      const x = whole ? geo.cx : sx(e.x, e.y);
+      const y = whole ? sy(ROWS) : sy(e.y);
+      const color = e.type === 'phase' ? '255,70,160' : e.type === 'stunWave' ? '255,235,90' : '255,150,190';
+      for (let i = 0; i < 3; i++) {
+        const q = Math.max(0, p - i * 0.14);
+        c.strokeStyle = `rgba(${color},${fade})`;
+        c.lineWidth = 10 - i * 3;
+        ellipse(x, y, s * (0.4 + q * (whole ? 6 : 3.4)), s * (0.25 + q * (whole ? 4.5 : 2.2)))(c);
+        c.stroke();
+      }
+      if (e.type === 'phase') {
+        c.globalAlpha = Math.max(0, 0.55 - p);
+        c.fillStyle = '#ff5ab0';
+        c.fillRect(0, 0, W, H);
+      }
     } else if (e.type === 'gateHit') {
       c.fillStyle = 'rgba(255,80,90,.45)';
       ellipse(sx(e.x, ROWS), sy(ROWS) + s * 0.6, s * (0.3 + p), s * 0.2)(c);
@@ -645,8 +832,129 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     }
   }
 
+  /** Tảo bẹ đung đưa (Ch.2), dòng nước đôi (Ch.4), phù du phát quang (Ch.5). */
+  function ambience(chapter: number, now: number) {
+    const { laneTop, boardTop, cell } = geo;
+    c.save();
+    if (chapter === 2) {
+      c.lineCap = 'round';
+      for (let i = 0; i < 8; i++) {
+        const side = i % 2 ? 1 : -1;
+        const x = (side < 0 ? 0 : W) - side * (6 + (i >> 1) * cell * 0.17);
+        const base = boardTop + cell * (0.4 + (i >> 1) * 0.55);
+        const height = cell * (3.6 - (i >> 1) * 0.45);
+        const sway = Math.sin(now * 0.9 + i) * cell * 0.22;
+        c.strokeStyle = i < 4 ? 'rgba(20,120,80,.8)' : 'rgba(64,170,100,.75)';
+        c.lineWidth = cell * 0.09;
+        c.beginPath();
+        c.moveTo(x, base);
+        c.bezierCurveTo(x + sway, base - height * 0.35, x - sway, base - height * 0.65, x + sway * 1.3, base - height);
+        c.stroke();
+        c.fillStyle = 'rgba(110,205,120,.7)';
+        for (let j = 1; j < 6; j++) {
+          const t = j / 6;
+          ellipse(x + Math.sin(t * 5 + i) * sway * 0.7 - side * cell * 0.08, base - height * t, cell * 0.14, cell * 0.05, side * (0.6 + Math.sin(now + j) * 0.2))(c);
+          c.fill();
+        }
+      }
+    } else if (chapter === 4) {
+      c.lineCap = 'round';
+      c.strokeStyle = 'rgba(215,245,255,.45)';
+      for (const column of [0.5, COLS - 0.5])
+        for (let i = 0; i < 6; i++) {
+          const t = (now * 0.35 + i / 6 + column) % 1;
+          const y = SPAWN_Y * (1 - t);
+          c.lineWidth = 2.5 * Math.sin(t * Math.PI);
+          c.beginPath();
+          c.moveTo(sx(column - 0.28, y), sy(y));
+          c.quadraticCurveTo(sx(column + Math.sin(now * 2 + i) * 0.35, y + 0.3), sy(y + 0.3), sx(column + 0.28, y + 0.55), sy(y + 0.55));
+          c.stroke();
+        }
+    } else if (chapter === 5) {
+      c.globalCompositeOperation = 'lighter';
+      const rand = rng(61);
+      for (let i = 0; i < 46; i++) {
+        const x = (rand() * W + Math.sin(now * 0.5 + i) * 14 + W) % W;
+        const y = ((rand() * H - now * (5 + (i % 5) * 3)) % H + H) % H;
+        const rgb = ['200,120,255', '90,255,215', '255,130,170'][i % 3];
+        const pulse = 0.45 + Math.sin(now * 2 + i * 1.7) * 0.35;
+        const r = 1 + rand() * 2.4;
+        c.fillStyle = `rgba(${rgb},${pulse * 0.22})`;
+        ellipse(x, y, r * 3.2, r * 3.2)(c);
+        c.fill();
+        c.fillStyle = `rgba(${rgb},${pulse})`;
+        ellipse(x, y, r, r)(c);
+        c.fill();
+      }
+      // dải phát quang dọc mép thềm
+      for (const x of [sx(0, 0) - cell * 0.3, sx(COLS, 0) + cell * 0.3])
+        for (let i = 0; i < 4; i++) glow(x, laneTop + ((boardTop - laneTop) * (i + 0.5)) / 4, cell * 0.45, i % 2 ? '255,110,190' : '80,255,220', 0.22 + Math.sin(now * 1.6 + i) * 0.1);
+    }
+    c.restore();
+  }
+
+  /** Mũi tên dòng xoáy ở đầu hai luồng sườn, hiện trước và lúc mới vào đợt. */
+  function flankMarks(battle: Battle, now: number) {
+    if (!flanking(battle) || !(battle.phase === 'prep' || (battle.phase === 'battle' && battle.waveTime < 3.5))) return;
+    const s = geo.cell;
+    for (const column of [0.9, COLS - 0.9]) {
+      const y = SPAWN_Y * 0.62;
+      const x = sx(column, y);
+      c.save();
+      c.lineCap = c.lineJoin = 'round';
+      c.strokeStyle = 'rgba(160,250,255,.9)';
+      c.lineWidth = 3;
+      for (let i = 0; i < 2; i++) {
+        c.beginPath();
+        c.ellipse(x, sy(y), s * (0.34 - i * 0.13), s * (0.17 - i * 0.06), 0, now * 4 + i * 3, now * 4 + i * 3 + 4.4);
+        c.stroke();
+      }
+      for (let i = 0; i < 3; i++) {
+        const t = (now * 1.2 + i / 3) % 1;
+        const cy = sy(y) + s * (0.28 + t * 0.8);
+        c.globalAlpha = Math.sin(t * Math.PI);
+        for (const [width, color] of [[7, 'rgba(4,60,90,.6)'], [3.5, '#fff27a']] as const) {
+          c.strokeStyle = color;
+          c.lineWidth = width;
+          c.beginPath();
+          c.moveTo(x - s * 0.19, cy);
+          c.lineTo(x, cy + s * 0.14);
+          c.lineTo(x + s * 0.19, cy);
+          c.stroke();
+        }
+      }
+      c.restore();
+    }
+  }
+
+  /** Vết mực đen che ô: quân vẫn đánh, chạm/vuốt để lau. */
+  function inkStains(battle: Battle, now: number) {
+    battle.cells.forEach((cell, i) => {
+      if (cell.ink <= 0) return;
+      const p = cellPos(i);
+      const rand = rng(i * 13 + 5);
+      c.save();
+      c.globalAlpha = Math.min(0.93, cell.ink / 1.5);
+      c.fillStyle = '#1c0a33';
+      ellipse(p.x, p.y - p.size * 0.08, p.size * 0.42, p.size * 0.34)(c);
+      c.fill();
+      for (let j = 0; j < 9; j++) {
+        const a = (j / 9) * TAU + rand();
+        const d = p.size * (0.34 + rand() * 0.18);
+        ellipse(p.x + Math.cos(a) * d, p.y - p.size * 0.08 + Math.sin(a) * d * 0.8, p.size * (0.08 + rand() * 0.09), p.size * (0.07 + rand() * 0.07))(c);
+        c.fill();
+      }
+      gloss(c, p.x - p.size * 0.16, p.y - p.size * 0.24, p.size * 0.16, p.size * 0.08, -0.5, 0.5);
+      // bong bóng nhấp nháy mời chạm vào lau
+      sparkle(c, p.x + p.size * 0.18, p.y - p.size * 0.16, p.size * (0.09 + Math.sin(now * 6 + i) * 0.04), 0.95);
+      c.restore();
+    });
+  }
+
   function water(battle: Battle, now: number) {
     const low = battle.tide === 'low';
+    const chapter = chapterOf(battle.level.id);
+    const theme = THEMES[chapter];
     c.save();
     c.globalCompositeOperation = 'screen';
     for (let i = 0; i < 4; i++) {
@@ -654,8 +962,8 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
       c.translate(W * (0.08 + i * 0.28), -30);
       c.rotate(-0.3 + Math.sin(now * 0.35 + i * 2) * 0.06);
       const g = c.createLinearGradient(0, 0, 0, H * 0.7);
-      g.addColorStop(0, low ? 'rgba(255,214,130,.3)' : battle.tide === 'high' ? 'rgba(160,255,235,.34)' : 'rgba(215,255,240,.22)');
-      g.addColorStop(1, 'rgba(200,255,240,0)');
+      g.addColorStop(0, low ? 'rgba(255,214,130,.3)' : `rgba(${theme.rays},${battle.tide === 'high' ? 0.36 : 0.24})`);
+      g.addColorStop(1, `rgba(${theme.rays},0)`);
       c.fillStyle = g;
       c.beginPath();
       c.moveTo(-10, 0);
@@ -666,7 +974,7 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
       c.restore();
     }
     // gợn caustics trên đáy
-    c.strokeStyle = low ? 'rgba(255,205,110,.3)' : battle.tide === 'high' ? 'rgba(130,255,225,.34)' : 'rgba(225,255,245,.18)';
+    c.strokeStyle = low ? 'rgba(255,205,110,.3)' : `rgba(${theme.caustic},${battle.tide === 'high' ? 0.34 : 0.16})`;
     c.lineWidth = 2.5;
     for (let row = 0; row < 5; row++) {
       const base = geo.laneTop + 30 + ((geo.boardTop - geo.laneTop - 40) * row) / 4;
@@ -714,7 +1022,7 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     if (dead || !W || !H) return;
     const ms = performance.now();
     const now = ms / 1000;
-    const key = `${W}x${H}:${battle.cells.map((cell) => cell.type[0]).join('')}`;
+    const key = `${W}x${H}:${battle.level.id}:${battle.cells.map((cell) => cell.type[0]).join('')}`;
     if (key !== stillKey) {
       const [el, k] = surface(W, H, dpr);
       drawStill(k, battle);
@@ -729,6 +1037,7 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
     if (shake > 0.3) c.drawImage(still!, jx * dpr, jy * dpr);
     c.setTransform(dpr, 0, 0, dpr, jx * dpr, jy * dpr);
     water(battle, now);
+    ambience(chapterOf(battle.level.id), now);
 
     // ánh ngọc của Vỏ Sò Ngọc
     battle.cells.forEach((cell, i) => {
@@ -782,6 +1091,9 @@ export function createBattleView(canvas: HTMLCanvasElement, getStage: () => Rect
       solid(c, ellipse(x, y, r, r), ['#f1c8ff', '#8a3fd8', '#3c1478'], [x - r, y - r, r * 2, r * 2], 2);
       gloss(c, x - r * 0.3, y - r * 0.4, r * 0.35, r * 0.22);
     }
+
+    inkStains(battle, now);
+    flankMarks(battle, now);
 
     effects = effects.filter((fx) => now - fx.born < fx.life);
     for (const fx of effects) drawEffect(fx, Math.max(0, (now - fx.born) / fx.life));

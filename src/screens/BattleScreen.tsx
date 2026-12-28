@@ -3,18 +3,20 @@ import { sfx } from '../audio/audio.ts';
 import { ftueStep, type FtueStep } from '../game/ftue.ts';
 import { BLESSING, synergiesOf, SYNERGIES, tagsOf } from '../game/reefBlessings.ts';
 import {
-  castSkill, chooseBlessing, createBattle, drop, sell, sellValue, starsFor, startWave, step, summon, summonCost,
+  castSkill, chooseBlessing, createBattle, drop, flanking, sell, sellValue, starsFor, startWave, step, summon, summonCost, wipe,
 } from '../game/reefEngine.ts';
 import { levelById, nextStage } from '../game/reefWaves.ts';
-import type { Battle, BattleEvent, BlessingId, SkillId } from '../game/reefTypes.ts';
-import { settle } from '../game/rewards.ts';
+import type { Battle, BattleEvent, BlessingId, SkillId, SynergyId } from '../game/reefTypes.ts';
+import { ENEMY_SPECS } from '../game/reefUnits.ts';
+import { settle, settleEndless } from '../game/rewards.ts';
+import { restore, snapshot as saveSnapshot, worthSaving } from '../game/snapshot.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { createBattleView, type ViewState } from '../render/battleCanvas.ts';
 import { getSave, updateSave } from '../storage.ts';
 import { FitText } from '../ui/FitText.tsx';
 import { FtueHand, type Point } from '../ui/FtueHand.tsx';
 import {
-  CloseIcon, LaunchIcon, PauseIcon, PearlIcon, RecoverIcon, ShellIcon, ShieldIcon, SummonIcon, TagIcon, TideIcon, VortexIcon,
+  CloseIcon, CrackIcon, InkIcon, LaunchIcon, PauseIcon, PearlIcon, RecoverIcon, ShellIcon, ShieldIcon, SummonIcon, TagIcon, TideIcon, VortexIcon,
 } from '../ui/icons.tsx';
 import { useSave } from '../ui/useSave.ts';
 
@@ -22,8 +24,8 @@ const DT = 1 / 30;
 const HITSTOP = 0.035;
 
 /** Phần trạng thái mà HUD cần; chỉ render lại React khi nó đổi. */
-function snapshot(b: Battle) {
-  const boss = b.enemies.find((e) => e.kind === 'emperor');
+function hudOf(b: Battle) {
+  const boss = b.enemies.find((e) => ENEMY_SPECS[e.kind].boss);
   return {
     phase: b.phase,
     wave: b.wave,
@@ -34,16 +36,37 @@ function snapshot(b: Battle) {
     blessings: b.blessings.join(),
     offers: b.offers.join(),
     board: b.cells.map((c) => c.unit?.id ?? c.type).join(),
-    boss: boss ? [Math.ceil((boss.hp / boss.maxHp) * 100), Math.ceil((boss.shield / boss.maxShield) * 100)] : null,
+    boss: boss
+      ? {
+          kind: boss.kind as 'emperor' | 'volcano' | 'octoLord' | 'ancient',
+          hp: Math.ceil((boss.hp / boss.maxHp) * 100),
+          armor: boss.maxShield > 0 ? Math.ceil((boss.shield / boss.maxShield) * 100) : null,
+          shelled: boss.kind === 'emperor' && !boss.slow,
+          inked: boss.kind === 'emperor' && boss.slow > 0,
+          phase: boss.phase,
+          mutant: boss.mutant,
+        }
+      : null,
   };
 }
-type Hud = ReturnType<typeof snapshot>;
+type Hud = ReturnType<typeof hudOf>;
 
 interface Result {
   won: boolean;
   stars: number;
   pearls: number;
   shells: number;
+  /** Vực Thẳm: số sóng vượt được và kỷ lục. */
+  endless?: { wave: number; best: number };
+}
+
+/** Lưu trận đang dở (thoát app, đổi mạng hay về Bản đồ đều nối lại được). */
+function persist(b: Battle) {
+  if (!worthSaving(b)) return;
+  updateSave({
+    activeBattle: saveSnapshot(b),
+    ...(b.level.endless ? { bestEndlessWave: Math.max(getSave().bestEndlessWave, b.wave) } : null),
+  });
 }
 
 /** Sự kiện trận → âm thanh, rung khung, khựng hình. */
@@ -62,7 +85,7 @@ function feedback(e: BattleEvent, view: ReturnType<typeof createBattleView>, hit
       view.shake(3 + e.tier);
       return freeze();
     case 'smash':
-      sfx('hammer');
+      sfx(e.armored ? 'armor' : 'hammer');
       if (e.armored) {
         view.shake(4);
         freeze();
@@ -82,16 +105,34 @@ function feedback(e: BattleEvent, view: ReturnType<typeof createBattleView>, hit
     case 'blessing': return sfx('card');
     case 'won': return sfx('win');
     case 'lost': return sfx('lose');
+    case 'shellBreak':
+      view.shake(5);
+      return sfx('armor', 0.8);
+    case 'wipe': return sfx('wipe');
+    case 'inkSpray': return sfx('splat');
+    case 'phase':
+      view.shake(14);
+      // Khựng lâu hơn một nhịp để thấy rõ Boss đổi pha.
+      hitstop.left = 0.22;
+      return sfx('phase');
+    case 'stunWave': return sfx('zap', 0.6);
+    case 'pulse': return sfx('shield', 1.5);
+    case 'synergy': return sfx('synergy');
+    case 'milestone': return sfx('milestone');
   }
 }
 
-export function BattleScreen({ stage, onPlay, onMap }: { stage: string; onPlay: (stage: string) => void; onMap: () => void }) {
+export function BattleScreen({ stage, resume, onPlay, onMap }: { stage: string; resume: boolean; onPlay: (stage: string) => void; onMap: () => void }) {
   const { t, locale } = useI18n();
   const save = useSave();
   const level = levelById(stage)!;
-  const [ftue, setFtue] = useState(() => stage === '1-1' && !getSave().ftueDone);
+  const [saved] = useState(() => {
+    const active = getSave().activeBattle;
+    return resume && active?.stageId === stage ? restore(active) : null;
+  });
+  const [ftue, setFtue] = useState(() => !saved && stage === '1-1' && !getSave().ftueDone);
   const battle = useRef<Battle>(null);
-  battle.current ??= createBattle(level, (Date.now() % 1e9) | 0, ftue);
+  battle.current ??= saved ?? createBattle(level, (Date.now() % 1e9) | 0, ftue);
   const b = battle.current;
 
   const root = useRef<HTMLElement>(null);
@@ -105,9 +146,12 @@ export function BattleScreen({ stage, onPlay, onMap }: { stage: string; onPlay: 
   const press = useRef<{ cell: number; x: number; y: number; wasSelected: number | null } | null>(null);
   const run = useRef({ speed: 1, paused: false, aiming: false, held: false });
 
-  const [hud, setHud] = useState<Hud>(() => snapshot(b));
+  const [hud, setHud] = useState<Hud>(() => hudOf(b));
   const [speed, setSpeed] = useState(1);
-  const [paused, setPaused] = useState(false);
+  // Nối lại giữa đợt sóng thì tạm dừng để người chơi kịp nhìn.
+  const [paused, setPaused] = useState(() => saved?.phase === 'battle');
+  const [banner, setBanner] = useState<{ id: SynergyId; key: number } | null>(null);
+  const wiping = useRef(false);
   const [skill, setSkill] = useState<SkillId>('vortex');
   const [aiming, setAiming] = useState(false);
   const [selling, setSelling] = useState<number | null>(null);
@@ -141,6 +185,7 @@ export function BattleScreen({ stage, onPlay, onMap }: { stage: string; onPlay: 
     let previous = performance.now();
     let acc = 0;
     let shown = '';
+    let phase = b.phase;
     const frame = (ms: number) => {
       const real = Math.min(0.1, Math.max(0, (ms - previous) / 1000));
       previous = ms;
@@ -153,17 +198,31 @@ export function BattleScreen({ stage, onPlay, onMap }: { stage: string; onPlay: 
         feedback(e, scene, hitstop);
         if (e.type === 'full' || e.type === 'poor') setShake({ id: ms, what: e.type });
         if (e.type === 'full') ui.current.hintUntil = performance.now() + 1400;
+        if (e.type === 'synergy') setBanner({ id: e.id, key: ms });
+        if (e.type === 'waveStart' && flanking(b)) sfx('current');
         if (e.type === 'won' || e.type === 'lost') {
           const won = e.type === 'won';
           const stars = won ? starsFor(b) : 0;
-          const reward = settle(getSave(), stage, won, stars);
-          updateSave(reward.patch);
+          if (level.endless) {
+            const best = getSave().bestEndlessWave;
+            const reward = settleEndless(getSave(), b.wave);
+            updateSave({ ...reward.patch, activeBattle: null });
+            setTimeout(() => setResult({ won, stars, pearls: reward.pearls, shells: reward.shells, endless: { wave: b.wave, best: Math.max(best, b.wave) } }), 900);
+          } else {
+            const reward = settle(getSave(), stage, won, stars);
+            updateSave({ ...reward.patch, activeBattle: null });
+            setTimeout(() => setResult({ won, stars, pearls: reward.pearls, shells: reward.shells }), 900);
+          }
           setFtue(false);
-          setTimeout(() => setResult({ won, stars, pearls: reward.pearls, shells: reward.shells }), 900);
         }
       }
+      // Hết đợt, chọn xong thẻ: lưu lại.
+      if (b.phase !== phase) {
+        phase = b.phase;
+        persist(b);
+      }
       scene.draw(b, ui.current);
-      const next = snapshot(b);
+      const next = hudOf(b);
       const json = JSON.stringify(next);
       if (json !== shown) {
         shown = json;
@@ -172,8 +231,14 @@ export function BattleScreen({ stage, onPlay, onMap }: { stage: string; onPlay: 
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
-    const onHide = () => document.hidden && b.phase === 'battle' && setPaused(true);
+    const onHide = () => {
+      if (!document.hidden) return;
+      persist(b);
+      if (b.phase === 'battle') setPaused(true);
+    };
+    const onLeave = () => persist(b);
     document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', onLeave);
     // Móc cho scripts/shots.mjs: chỉ bật khi URL có ?debug=1.
     if (new URLSearchParams(window.location.search).has('debug'))
       Object.assign(window, { __battle: { state: b, cellPos: scene.cellPos, hold: (on: boolean) => (run.current.paused = run.current.held = on) } });
@@ -181,6 +246,7 @@ export function BattleScreen({ stage, onPlay, onMap }: { stage: string; onPlay: 
       cancelAnimationFrame(raf);
       observer.disconnect();
       document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', onLeave);
       scene.destroy();
     };
   }, [b, stage]);
@@ -262,10 +328,20 @@ export function BattleScreen({ stage, onPlay, onMap }: { stage: string; onPlay: 
     }
     const cell = view.current!.cellAt(p.x, p.y);
     if (cell === null) return select(null);
+    if (b.cells[cell].ink > 0) {
+      wiping.current = true;
+      wipe(b, cell);
+      return select(null);
+    }
     press.current = { cell, x: p.x, y: p.y, wasSelected: ui.current.selected };
   };
   const onMove = (e: ReactPointerEvent) => {
     const p = point(e);
+    if (wiping.current) {
+      const cell = view.current!.cellAt(p.x, p.y);
+      if (cell !== null) wipe(b, cell);
+      return;
+    }
     if (run.current.aiming) {
       if (e.buttons || e.pointerType === 'mouse') ui.current.aim = p;
       return;
@@ -279,6 +355,7 @@ export function BattleScreen({ stage, onPlay, onMap }: { stage: string; onPlay: 
   };
   const onUp = (e: ReactPointerEvent) => {
     const p = point(e);
+    wiping.current = false;
     if (run.current.aiming) return cast(p);
     const start = press.current;
     press.current = null;
@@ -299,6 +376,7 @@ export function BattleScreen({ stage, onPlay, onMap }: { stage: string; onPlay: 
     select(from === start.cell || !occupied(start.cell) ? null : start.cell);
   };
   const onCancel = () => {
+    wiping.current = false;
     press.current = null;
     ui.current.drag = null;
     ui.current.aim = null;
@@ -319,8 +397,25 @@ export function BattleScreen({ stage, onPlay, onMap }: { stage: string; onPlay: 
   const fighting = hud.phase === 'battle';
   const sellCell = selling !== null ? b.cells[selling] : null;
   const sellPrice = sellCell?.unit ? sellValue(sellCell.unit.tier) : sellCell?.type === 'shell_econ' ? sellValue(1) : null;
-  const next = nextStage(stage);
+  const next = level.endless ? '' : stage === '5-5' ? 'endless' : nextStage(stage);
   const number = (n: number) => n.toLocaleString(locale);
+  const synergyBadges = SYNERGIES.map((s) => ({ ...s, have: s.needs.filter((tag) => tags.includes(tag)).length })).filter((s) => s.have > 0);
+  const title = level.endless
+    ? `${t('endless.short')} · ${t('battle.waveN', { n: hud.wave + 1 })}`
+    : `${t('map.stage', { s: stage })} · ${t('battle.wave', { n: Math.min(hud.wave + 1, level.waves.length), total: level.waves.length })}`;
+
+  useEffect(() => {
+    if (!banner) return;
+    const id = setTimeout(() => setBanner(null), 2200);
+    return () => clearTimeout(id);
+  }, [banner]);
+
+  /** Bỏ trận (chơi lại hoặc từ bỏ). Vực Thẳm vẫn được thưởng theo số sóng đã qua. */
+  const discard = () => {
+    const reward = level.endless && b.wave > 0 ? settleEndless(getSave(), b.wave).patch : null;
+    b.phase = 'lost'; // không cho lưu lại nữa
+    updateSave({ ...reward, activeBattle: null });
+  };
 
   return (
     <main className="screen battle" ref={root}>
@@ -332,27 +427,15 @@ export function BattleScreen({ stage, onPlay, onMap }: { stage: string; onPlay: 
         </button>
         <div className="hud-title">
           <h1>
-            <FitText text={`${t('map.stage', { s: stage })} · ${t('battle.wave', { n: Math.min(hud.wave + 1, level.waves.length), total: level.waves.length })}`} />
+            <FitText text={title} />
           </h1>
-          <div className={`chips ${tags.length + active.length >= 3 ? 'tight' : ''}`}>
+          <div className="chips">
             {hud.tide !== 'none' && (
               <span className={`chip tide ${hud.tide}`}>
                 <TideIcon up={hud.tide === 'high'} />
                 <b>{t(`tide.${hud.tide}`)}</b>
               </span>
             )}
-            {tags.map((tag) => (
-              <span key={tag} className={`chip tag ${tag}`}>
-                <TagIcon tag={tag} />
-              </span>
-            ))}
-            {active.map((id) => (
-              <span key={id} className="chip synergy" title={t(`synergy.${id}`)} aria-label={t(`synergy.${id}`)}>
-                {SYNERGIES.find((s) => s.id === id)!.needs.map((tag) => (
-                  <TagIcon key={tag} tag={tag} />
-                ))}
-              </span>
-            ))}
           </div>
         </div>
         <div className="purse">
@@ -369,12 +452,44 @@ export function BattleScreen({ stage, onPlay, onMap }: { stage: string; onPlay: 
 
       <div className="stage" ref={area}>
         {hud.boss && (
-          <div className="boss">
-            <FitText text={t('enemy.emperor')} />
+          <div className="boss" data-shelled={hud.boss.shelled} data-inked={hud.boss.inked} data-phase={hud.boss.phase}>
+            <FitText text={`${hud.boss.mutant ? `${t('enemy.mutant')} · ` : ''}${t(`enemy.${hud.boss.kind}`)}`} />
+            {hud.boss.armor !== null && (
+              <span className="armor-row">
+                {hud.boss.shelled || (hud.boss.kind !== 'emperor' && hud.boss.armor > 0) ? <ShieldIcon /> : <CrackIcon />}
+                <span className="armor">
+                  <i style={{ width: `${Math.max(0, hud.boss.armor)}%` }} />
+                </span>
+                {hud.boss.inked && <InkIcon />}
+              </span>
+            )}
             <span className="meter">
-              <i style={{ width: `${Math.max(0, hud.boss[0])}%` }} />
-              <em style={{ width: `${Math.max(0, hud.boss[1])}%` }} />
+              <i style={{ width: `${Math.max(0, hud.boss.hp)}%` }} />
             </span>
+          </div>
+        )}
+        {synergyBadges.length > 0 && (
+          <div className="synergies">
+            {synergyBadges.map((s) => (
+              <button key={s.id} className={`badge ${s.have === 2 ? 'on' : ''}`} data-id={s.id} aria-label={`${t(`synergy.${s.id}`)} ${s.have}/2`} onClick={() => setBanner({ id: s.id, key: performance.now() })}>
+                <span>
+                  {s.needs.map((tag) => (
+                    <span key={tag} className={tags.includes(tag) ? `have ${tag}` : 'miss'}>
+                      <TagIcon tag={tag} />
+                    </span>
+                  ))}
+                </span>
+                <b>{s.have}/2</b>
+              </button>
+            ))}
+          </div>
+        )}
+        {banner && (
+          <div className={`synergy-banner ${active.includes(banner.id) ? 'on' : ''}`} key={banner.key} role="status">
+            {SYNERGIES.find((s) => s.id === banner.id)!.needs.map((tag) => (
+              <TagIcon key={tag} tag={tag} />
+            ))}
+            <strong>{t(`synergy.${banner.id}`)}</strong>
           </div>
         )}
       </div>
@@ -511,11 +626,35 @@ export function BattleScreen({ stage, onPlay, onMap }: { stage: string; onPlay: 
               <button className="btn teal wide" onClick={() => setPaused(false)}>
                 {t('battle.resume')}
               </button>
-              <button className="btn gold wide" onClick={() => onPlay(stage)}>
-                {t('battle.retry')}
+              <button
+                className="btn gold wide"
+                data-act="restart"
+                onClick={() => {
+                  discard();
+                  onPlay(stage);
+                }}
+              >
+                {t('battle.restart')}
               </button>
-              <button className="btn pale wide" onClick={onMap}>
+              <button
+                className="btn pale wide"
+                data-act="map"
+                onClick={() => {
+                  persist(b);
+                  onMap();
+                }}
+              >
                 {t('btn.map')}
+              </button>
+              <button
+                className="btn coral wide"
+                data-act="abandon"
+                onClick={() => {
+                  discard();
+                  onMap();
+                }}
+              >
+                {t('battle.abandon')}
               </button>
             </div>
           </div>
@@ -524,20 +663,33 @@ export function BattleScreen({ stage, onPlay, onMap }: { stage: string; onPlay: 
 
       {result && (
         <div className="veil">
-          <div className={`modal card result ${result.won ? 'won' : 'lost'}`} role="dialog" aria-modal="true" aria-label={t(result.won ? 'battle.win' : 'battle.lose')}>
+          <div className={`modal card result ${result.won ? 'won' : 'lost'}`} role="dialog" aria-modal="true" aria-label={t(result.endless ? 'endless.over' : result.won ? 'battle.win' : 'battle.lose')}>
             <header>
               <h2>
-                <FitText text={t(result.won ? 'battle.win' : 'battle.lose')} />
+                <FitText text={t(result.endless ? 'endless.over' : result.won ? 'battle.win' : 'battle.lose')} />
               </h2>
             </header>
             <div className="modal-body">
-              <div className="big-stars" aria-label={`${result.stars}/3`}>
-                {[1, 2, 3].map((n) => (
-                  <span key={n} className={n <= result.stars ? 'on' : ''}>
-                    ★
-                  </span>
-                ))}
-              </div>
+              {result.endless ? (
+                <dl className="record">
+                  <div>
+                    <dt>{t('endless.reached')}</dt>
+                    <dd>{number(result.endless.wave)}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('endless.best')}</dt>
+                    <dd>{number(result.endless.best)}</dd>
+                  </div>
+                </dl>
+              ) : (
+                <div className="big-stars" aria-label={`${result.stars}/3`}>
+                  {[1, 2, 3].map((n) => (
+                    <span key={n} className={n <= result.stars ? 'on' : ''}>
+                      ★
+                    </span>
+                  ))}
+                </div>
+              )}
               <div className="rewards">
                 <span className="pill">
                   <PearlIcon />
@@ -552,7 +704,7 @@ export function BattleScreen({ stage, onPlay, onMap }: { stage: string; onPlay: 
               </div>
               {result.won && levelById(next) && (
                 <button className="btn coral wide" data-act="next" onClick={() => onPlay(next)}>
-                  {t('battle.next')}
+                  {t(next === 'endless' ? 'endless.short' : 'battle.next')}
                 </button>
               )}
               <button className={`btn wide ${result.won ? 'gold' : 'coral'}`} data-act="retry" onClick={() => onPlay(stage)}>

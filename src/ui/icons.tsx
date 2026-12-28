@@ -143,4 +143,15 @@ const TAG_PATHS = {
     </>
   ),
 };
+export const InkIcon = () => (
+  <Icon>
+    <path d="M12 2C8 8 5 11 5 15a7 7 0 0 0 14 0c0-4-3-7-7-13z" fill="#a855f7" stroke="#fff" strokeWidth="1.5" />
+  </Icon>
+);
+export const CrackIcon = () => (
+  <Icon>
+    <path d="M4 4l8 2 8-2c0 9-3 14-8 16-5-2-8-7-8-16z" fill="#8b7a86" stroke="#fff" strokeWidth="1.5" />
+    <path d="M13 5l-3 6 4 2-3 7" fill="none" stroke="#ff5a4a" strokeWidth="2" />
+  </Icon>
+);
 export const TagIcon = ({ tag }: { tag: keyof typeof TAG_PATHS }) => <Icon>{TAG_PATHS[tag]}</Icon>;

@@ -845,5 +845,125 @@ function emperor(c: Ctx) {
   c.restore();
 }
 
-export type EnemyArt = 'crab' | 'stoneCrab' | 'swordfish' | 'jelly' | 'emperor' | 'crablet';
-export const ENEMY_PAINTERS: Record<EnemyArt, (c: Ctx) => void> = { crab, stoneCrab, swordfish, jelly, emperor, crablet: crab };
+/** Vỏ xoắn bằng đá: các vòng chồng lệch nhau, nứt nẻ. */
+function spiralShell(c: Ctx, tone: Tone, crack: string) {
+  for (const [x, y, rx, ry] of [[4, -48, 40, 34], [12, -60, 29, 25], [19, -71, 20, 17], [25, -80, 11, 10]] as const) {
+    solid(c, ellipse(x, y, rx, ry, -0.35), tone, [x - rx, y - ry, rx * 2, ry * 2], 4);
+    gloss(c, x - rx * 0.4, y - ry * 0.45, rx * 0.3, ry * 0.22);
+  }
+  c.strokeStyle = crack;
+  c.lineWidth = 2.5;
+  c.lineCap = c.lineJoin = 'round';
+  for (const line of [[[-28, -54], [-16, -46], [-21, -36], [-10, -28]], [[30, -54], [20, -46], [26, -36]], [[-4, -76], [2, -64], [-6, -58]]]) {
+    c.beginPath();
+    line.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.stroke();
+  }
+}
+
+function hermit(c: Ctx) {
+  spiralShell(c, ['#f0e6d6', '#9c8f86', '#4a3f52'], 'rgba(55,35,60,.75)');
+  const flesh: Tone = ['#ffd9a8', '#f08a3c', '#8a3418'];
+  for (const s of [-1, 1]) {
+    solid(c, taper([[s * 12, -20], [s * 34, -18], [s * 40, -2]], 9, 3), flesh, [s * 26 - 16, -24, 32, 24], 0);
+    solid(c, ellipse(s * 30, -18, 13, 11, s * 0.5), flesh, [s * 30 - 13, -29, 26, 22], 3);
+  }
+  solid(c, ellipse(0, -24, 22, 17), flesh, [-22, -41, 44, 34], 3);
+  angryEyes(c, 0, -26, 9, 5.5);
+}
+
+function hammerShark(c: Ctx) {
+  const tone: Tone = ['#dbe7f5', '#6f8bb5', '#2b3a63'];
+  solid(c, (k) => { k.beginPath(); k.moveTo(0, -80); k.lineTo(-24, -102); k.quadraticCurveTo(0, -92, 24, -102); k.closePath(); }, tone, [-24, -102, 48, 24], 2);
+  for (const s of [-1, 1])
+    solid(c, (k) => { k.beginPath(); k.moveTo(s * 22, -66); k.quadraticCurveTo(s * 58, -58, s * 52, -30); k.quadraticCurveTo(s * 36, -46, s * 16, -38); k.closePath(); }, tone, [s * 36 - 24, -68, 48, 40], 2);
+  solid(c, ellipse(0, -54, 27, 34), tone, [-27, -88, 54, 68], 5);
+  solid(c, (k) => { k.beginPath(); k.moveTo(-8, -80); k.quadraticCurveTo(6, -106, 14, -74); k.closePath(); }, tone, [-8, -102, 22, 28], 2);
+  solid(c, (k) => { k.beginPath(); k.roundRect(-48, -32, 96, 24, 12); }, tone, [-48, -32, 96, 24], 4);
+  gloss(c, -14, -68, 7, 13, 0.3);
+  for (const s of [-1, 1]) {
+    eye(c, s * 39, -20, 6.5, 1);
+    c.strokeStyle = 'rgba(70,10,50,.75)';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(s * 47, -31);
+    c.lineTo(s * 30, -25);
+    c.stroke();
+  }
+  solid(c, (k) => { k.beginPath(); k.moveTo(-14, -12); for (let i = 0; i < 4; i++) { k.lineTo(-10.5 + i * 7, -5); k.lineTo(-7 + i * 7, -12); } k.closePath(); }, ['#ffffff', '#e8f2ff', '#9fb4d4'], [-14, -12, 28, 8], 0);
+}
+
+function shard(c: Ctx) {
+  const tone: Tone = ['#d9c9bd', '#7d6a70', '#3a2b40'];
+  solid(c, (k) => { k.beginPath(); k.moveTo(-36, -18); k.lineTo(-22, -68); k.lineTo(4, -88); k.lineTo(34, -56); k.lineTo(28, -10); k.lineTo(-10, -2); k.closePath(); }, tone, [-36, -88, 70, 86], 5);
+  c.strokeStyle = 'rgba(255,150,60,.95)';
+  c.lineWidth = 5;
+  c.beginPath();
+  c.moveTo(-18, -58);
+  c.lineTo(0, -44);
+  c.lineTo(-6, -24);
+  c.lineTo(12, -16);
+  c.stroke();
+}
+
+function volcano(c: Ctx) {
+  spiralShell(c, ['#c9b2a6', '#6e4f5c', '#2c1830'], 'rgba(255,140,50,.95)');
+  for (const [x, y] of [[-16, -76], [6, -88], [34, -70]]) crystal(c, x, y + 8, 18, ['#fff0c0', '#ff8a2a', '#a82c10'], x / 90);
+  const flesh: Tone = ['#ffc49a', '#d2463a', '#5e0f28'];
+  for (const s of [-1, 1]) {
+    solid(c, taper([[s * 16, -22], [s * 42, -26], [s * 48, -6]], 13, 6), flesh, [s * 32 - 20, -32, 40, 30], 0);
+    solid(c, ellipse(s * 44, -18, 17, 14, s * 0.5), flesh, [s * 44 - 17, -32, 34, 28], 3.5);
+  }
+  solid(c, ellipse(0, -24, 27, 20), flesh, [-27, -44, 54, 40], 4);
+  angryEyes(c, 0, -27, 11, 6.5);
+}
+
+/** Chỉ phần đầu; xúc tu uốn lượn được vẽ động trên sân. */
+function octoLord(c: Ctx) {
+  const tone: Tone = ['#e7c2ff', '#7b35b8', '#2c0e56'];
+  solid(c, (k) => { k.beginPath(); k.moveTo(-36, -20); k.bezierCurveTo(-58, -108, 58, -108, 36, -20); k.quadraticCurveTo(0, -2, -36, -20); k.closePath(); }, tone, [-44, -92, 88, 86], 6);
+  gloss(c, -18, -70, 14, 9);
+  for (const [x, y, r] of [[18, -72, 6], [28, -56, 4], [6, -82, 3.5]]) solid(c, ellipse(x, y, r, r), ['#ffd9f4', '#e36ac0', '#7a1f66'], [x - r, y - r, r * 2, r * 2], 0);
+  angryEyes(c, 0, -38, 15, 9);
+  for (const [x, y] of [[-20, -80], [0, -88], [20, -80]]) crystal(c, x, y + 8, 16, ['#fff0c8', '#ffb457', '#b05220'], x / 60);
+}
+
+function ancientBody(c: Ctx, tone: Tone, plate: Tone | null, glow: string) {
+  const aura = c.createRadialGradient(0, -48, 16, 0, -48, 66);
+  aura.addColorStop(0, `rgba(${glow},.6)`);
+  aura.addColorStop(1, `rgba(${glow},0)`);
+  c.fillStyle = aura;
+  c.fillRect(-70, -116, 140, 134);
+  for (const s of [-1, 1]) {
+    solid(c, taper([[s * 20, -46], [s * 58, -52], [s * 52, -14], [s * 62, -4]], 17, 4), tone, [s * 40 - 26, -58, 52, 56], 0);
+    solid(c, taper([[s * 20, -70], [s * 36, -92], [s * 50, -98]], 11, 3), ['#fff6d8', '#ffc46b', '#8a4a20'], [s * 36 - 16, -100, 32, 32], 0);
+  }
+  solid(c, ellipse(0, -46, 36, 40), tone, [-36, -86, 72, 80], 6);
+  if (plate)
+    for (const [x, y, rx, ry] of [[-20, -66, 16, 13], [20, -66, 16, 13], [0, -78, 17, 13], [-27, -40, 11, 14], [27, -40, 11, 14]] as const) {
+      solid(c, ellipse(x, y, rx, ry, x * 0.015), plate, [x - rx, y - ry, rx * 2, ry * 2], 3);
+      gloss(c, x - rx * 0.35, y - ry * 0.4, rx * 0.3, ry * 0.22);
+    }
+  else {
+    c.strokeStyle = `rgba(${glow},.95)`;
+    c.lineWidth = 4;
+    c.lineCap = 'round';
+    for (const [x0, y0, x1, y1] of [[-24, -70, -8, -56], [22, -68, 12, -52], [0, -80, 2, -62], [-28, -34, -14, -22], [28, -36, 16, -20]]) {
+      c.beginPath();
+      c.moveTo(x0, y0);
+      c.lineTo(x1, y1);
+      c.stroke();
+    }
+  }
+  angryEyes(c, 0, -40, 14, 8.5);
+  solid(c, (k) => { k.beginPath(); k.moveTo(-18, -22); for (let i = 0; i < 4; i++) { k.lineTo(-13.5 + i * 9, -12); k.lineTo(-9 + i * 9, -22); } k.closePath(); }, ['#ffffff', '#f4ecff', '#b7a6d8'], [-18, -22, 36, 10], 0);
+  for (const [x, y] of [[0, -58], [-12, -96], [12, -96]]) pearl(c, x, y, 5);
+}
+
+const ancient = (c: Ctx) => ancientBody(c, ['#a8fff0', '#1f8f9e', '#0b2f5a'], ['#f2fbff', '#86b7d4', '#2d4f7c'], '90,255,230');
+const ancient2 = (c: Ctx) => ancientBody(c, ['#ffc0e8', '#c22f9c', '#3a0a5e'], null, '255,90,190');
+
+export type EnemyArt = 'crab' | 'stoneCrab' | 'swordfish' | 'jelly' | 'emperor' | 'crablet' | 'hermit' | 'hammerShark' | 'shard' | 'volcano' | 'octoLord' | 'ancient' | 'ancient2';
+export const ENEMY_PAINTERS: Record<EnemyArt, (c: Ctx) => void> = {
+  crab, stoneCrab, swordfish, jelly, emperor, crablet: crab, hermit, hammerShark, shard, volcano, octoLord, ancient, ancient2,
+};

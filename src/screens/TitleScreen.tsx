@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { playableStage } from '../game/reefWaves.ts';
+import { chapterOf, playableStage } from '../game/reefWaves.ts';
+import { endlessUnlocked } from '../game/rewards.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { SceneCanvas } from '../render/SceneCanvas.tsx';
 import { hasProgress, updateSave } from '../storage.ts';
@@ -17,8 +18,10 @@ export function TitleScreen({ onPlay, onMap, onReplay }: { onPlay: (stage: strin
   const stage = useRef<HTMLDivElement>(null);
   const [modal, setModal] = useState<Info | 'settings' | null>(null);
   const audible = save.sound || save.music;
-  const current = playableStage(save.unlockedStage);
-  const [chapter] = current.split('-');
+  // Trận đang dở được ưu tiên: nối lại đúng màn và đúng đợt sóng.
+  const active = save.activeBattle;
+  const current = active?.stageId ?? (endlessUnlocked(save) ? 'endless' : playableStage(save.unlockedStage));
+  const chapter = chapterOf(current);
   const number = (n: number) => n.toLocaleString(locale);
   const close = () => setModal(null);
 
@@ -66,8 +69,14 @@ export function TitleScreen({ onPlay, onMap, onReplay }: { onPlay: (stage: strin
 
       <div className="actions">
         <button className="btn play" onClick={() => onPlay(current)}>
-          <FitText text={t(hasProgress(save) ? 'title.continue' : 'title.play')} className="play-main" />
-          <FitText text={`${t(`chapter.${chapter}.short` as 'chapter.1.short')} · ${current}`} className="play-sub" />
+          <FitText text={t(active || hasProgress(save) ? 'title.continue' : 'title.play')} className="play-main" />
+          <FitText
+            text={[
+              current === 'endless' ? t('endless.short') : `${t(`chapter.${chapter}.short` as 'chapter.1.short')} · ${current}`,
+              ...(active ? [t('battle.waveN', { n: active.waveIndex + 1 })] : []),
+            ].join(' · ')}
+            className="play-sub"
+          />
         </button>
         <div className="subrow">
           <button className="btn teal nav" onClick={onMap}>

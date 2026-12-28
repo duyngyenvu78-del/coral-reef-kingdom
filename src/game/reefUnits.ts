@@ -26,28 +26,45 @@ export interface EnemySpec {
   damage: number;
   interval: number;
   reward: number;
+  /** Giáp Đá: quân thường bị giảm sát thương, Tôm Hùm đánh ×LOBSTER_BREAK. */
   armored: boolean;
   /** Máu Cổng mất khi quái chạm tới. */
   gateDamage: number;
   /** Bán kính va chạm theo ô. */
   size: number;
+  boss?: boolean;
+  /** Lớp giáp riêng, tính theo phần máu tối đa. */
+  plate?: number;
+  /** Lao nhanh khi không bị làm chậm. */
+  dash?: number;
 }
 
+const e = (hp: number, speed: number, damage: number, interval: number, reward: number, gateDamage: number, size: number, extra: Partial<EnemySpec> = {}): EnemySpec => ({
+  hp, speed, damage, interval, reward, gateDamage, size, armored: false, ...extra,
+});
+
 export const ENEMY_SPECS: Record<EnemyKind, EnemySpec> = {
-  crab: { hp: 44, speed: 0.5, damage: 9, interval: 1.0, reward: 4, gateDamage: 20, armored: false, size: 0.35 },
-  stoneCrab: { hp: 90, speed: 0.38, damage: 14, interval: 1.2, reward: 7, gateDamage: 34, armored: true, size: 0.4 },
-  swordfish: { hp: 58, speed: 0.62, damage: 18, interval: 1.1, reward: 6, gateDamage: 28, armored: false, size: 0.35 },
-  jelly: { hp: 105, speed: 0.34, damage: 8, interval: 1.2, reward: 8, gateDamage: 28, armored: false, size: 0.4 },
-  emperor: { hp: 2600, speed: 0.13, damage: 55, interval: 1.6, reward: 80, gateDamage: 60, armored: true, size: 0.85 },
-  crablet: { hp: 26, speed: 0.6, damage: 6, interval: 0.9, reward: 1, gateDamage: 9, armored: false, size: 0.25 },
+  crab: e(44, 0.5, 9, 1.0, 4, 20, 0.35),
+  stoneCrab: e(90, 0.38, 14, 1.2, 7, 34, 0.4, { armored: true }),
+  swordfish: e(58, 0.62, 18, 1.1, 6, 28, 0.35, { dash: 2.4 }),
+  jelly: e(105, 0.34, 8, 1.2, 8, 28, 0.4),
+  crablet: e(26, 0.6, 6, 0.9, 1, 9, 0.25),
+  hermit: e(80, 0.3, 14, 1.3, 9, 34, 0.42, { plate: 0.8 }),
+  hammerShark: e(135, 0.46, 20, 1.2, 10, 40, 0.45, { dash: 2.1 }),
+  shard: e(60, 0.22, 4, 1.5, 2, 10, 0.3, { armored: true }),
+  emperor: e(2600, 0.13, 55, 1.6, 80, 60, 0.85, { boss: true, plate: 0.12, dash: 1.7 }),
+  volcano: e(2600, 0.11, 60, 2.0, 90, 70, 0.9, { boss: true, armored: true, plate: 0.3 }),
+  octoLord: e(3000, 0.11, 45, 1.5, 100, 60, 0.9, { boss: true, plate: 0.35 }),
+  ancient: e(3600, 0.11, 55, 1.6, 140, 70, 0.95, { boss: true, armored: true, plate: 0.2 }),
 };
 
 /** Sát thương của quân thường lên Giáp Đá; Tôm Hùm thì nhân LOBSTER_BREAK. */
 export const ARMOR_FACTOR = 0.5;
 export const LOBSTER_BREAK = 2.5;
-/** Boss: mai dày hơn Giáp Đá thường; không bị mực làm chậm thì cuồng nộ và tái tạo giáp. */
-export const BOSS_ARMOR_FACTOR = 0.15;
-export const BOSS_RAGE_SPEED = 1.7;
+/** Lớp giáp của Ốc Mượn Hồn chống đòn thường rất tốt. */
+export const PLATE_FACTOR = 0.25;
+/** Cua Hoàng Đế còn mai (chưa dính mực): đòn thường còn 40%. */
+export const BOSS_SHELL = 0.4;
+/** Giáp đá của Boss 3-5 và 5-5 (pha 1). */
+export const BOSS_ARMOR = 0.4;
 export const BOSS_SHIELD_REGEN = 0.2;
-/** Sát thương Boss nhận khi đang cuồng nộ. */
-export const BOSS_RAGE_GUARD = 0.3;

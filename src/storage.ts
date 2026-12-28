@@ -1,7 +1,8 @@
+import { isActiveBattle, type ActiveBattle } from './game/snapshot.ts';
 import { isLocale, type Locale } from './i18n/types.ts';
 
 export interface Save {
-  version: 2;
+  version: 3;
   localeMode: 'auto' | 'manual';
   manualLocale: Locale | null;
   detectedCountry: string;
@@ -18,12 +19,14 @@ export interface Save {
   chapterClearCount: Record<string, number>;
   unitUpgrades: Record<string, number>;
   unlockedSkinIds: string[];
+  /** Trận đang dở, để "Chơi tiếp" nối lại đúng đợt sóng. */
+  activeBattle: ActiveBattle | null;
 }
 
 const KEY = 'crk.save';
 
 export const defaultSave = (): Save => ({
-  version: 2,
+  version: 3,
   localeMode: 'auto',
   manualLocale: null,
   detectedCountry: '',
@@ -38,6 +41,7 @@ export const defaultSave = (): Save => ({
   chapterClearCount: {},
   unitUpgrades: {},
   unlockedSkinIds: [],
+  activeBattle: null,
 });
 
 const count = (v: unknown, fallback: number) =>
@@ -50,14 +54,14 @@ const counts = (v: unknown, max = Infinity) => {
   return out;
 };
 
-/** Chỉ nhận đúng kiểu; trường hỏng quay về mặc định. Bản lưu v1 được nâng lên v2, giữ nguyên dữ liệu cũ. */
+/** Chỉ nhận đúng kiểu; trường hỏng quay về mặc định. Bản lưu v1/v2 được nâng lên v3, giữ nguyên dữ liệu cũ. */
 export function sanitize(raw: unknown): Save {
   const d = defaultSave();
   if (!raw || typeof raw !== 'object') return d;
   const s = raw as Record<string, unknown>;
   const manual = typeof s.manualLocale === 'string' && isLocale(s.manualLocale) ? s.manualLocale : null;
   return {
-    version: 2,
+    version: 3,
     localeMode: s.localeMode === 'manual' && manual ? 'manual' : 'auto',
     manualLocale: manual,
     detectedCountry: typeof s.detectedCountry === 'string' && /^[A-Z]{2}$/.test(s.detectedCountry) ? s.detectedCountry : '',
@@ -72,6 +76,7 @@ export function sanitize(raw: unknown): Save {
     chapterClearCount: counts(s.chapterClearCount),
     unitUpgrades: counts(s.unitUpgrades),
     unlockedSkinIds: Array.isArray(s.unlockedSkinIds) ? s.unlockedSkinIds.filter((x): x is string => typeof x === 'string') : [],
+    activeBattle: isActiveBattle(s.activeBattle) ? s.activeBattle : null,
   };
 }
 

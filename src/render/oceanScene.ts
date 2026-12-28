@@ -23,26 +23,68 @@ export function surface(w: number, h: number, scale: number): [Surface, Ctx] {
   return [el, c];
 }
 
-export function backdrop(c: Ctx, w: number, h: number) {
+export interface Theme {
+  /** Dải màu nước từ mặt xuống đáy. */
+  water: readonly string[];
+  sun: string;
+  reef: readonly [string, string];
+  /** Đáy biển dưới đường tiến quân. */
+  floor: readonly string[];
+  rays: string;
+  caustic: string;
+}
+
+export const THEMES: Record<number, Theme> = {
+  // Vịnh Nắng Sớm: ngọc sáng, nắng vàng ấm.
+  1: {
+    water: ['#c8fbe9', '#5fdcd8', '#1a9cc4', '#0b679c', '#0d6f8f', '#2aa59a'], sun: '255,244,200',
+    reef: ['rgba(24,122,166,.55)', 'rgba(10,82,128,.7)'], floor: ['#1b7c95', '#7ec4a8', '#dfe0ac', '#4a9a90'],
+    rays: '255,232,160', caustic: '255,248,215',
+  },
+  // Rừng Tảo Bẹ Xoáy: lục ngọc bích sâu.
+  2: {
+    water: ['#9ff0c4', '#2fb894', '#0f7f74', '#07545c', '#0a5a50', '#1d7a58'], sun: '210,255,200',
+    reef: ['rgba(16,108,86,.6)', 'rgba(5,70,62,.75)'], floor: ['#0f6a60', '#4ea67e', '#a9c48a', '#2f6e56'],
+    rays: '190,255,190', caustic: '200,255,215',
+  },
+  // Hẻm Núi Vỏ Ốc: lam ấm pha cát san hô cam đất.
+  3: {
+    water: ['#ffe2c0', '#7cc4d4', '#2b7fae', '#1e5585', '#4a5a7a', '#a96a52'], sun: '255,210,160',
+    reef: ['rgba(120,92,120,.6)', 'rgba(92,56,84,.75)'], floor: ['#2d5f86', '#a98a86', '#eab083', '#9a5642'],
+    rays: '255,200,140', caustic: '255,226,190',
+  },
+  // Thành Cổ Ngập Nước: xám lam pha vàng cột đá.
+  4: {
+    water: ['#e6e7c4', '#7ca8b4', '#3f6f8a', '#2a4a68', '#2f4a5e', '#6a7a6e'], sun: '255,226,150',
+    reef: ['rgba(70,100,120,.6)', 'rgba(38,58,82,.78)'], floor: ['#34586e', '#7d97a0', '#c9bf92', '#54625e'],
+    rays: '255,220,130', caustic: '245,236,190',
+  },
+  // Vực Sâu Phát Quang: chàm biển sâu.
+  5: {
+    water: ['#4a4fa8', '#2b2f80', '#1c1d5c', '#120f42', '#171050', '#2a1762'], sun: '150,140,255',
+    reef: ['rgba(70,52,150,.6)', 'rgba(32,18,86,.85)'], floor: ['#1d1a5e', '#2c2a72', '#3d3a82', '#1a1246'],
+    rays: '150,130,255', caustic: '130,255,230',
+  },
+};
+
+export function backdrop(c: Ctx, w: number, h: number, theme?: Theme) {
   const g = c.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, '#b4f6ec');
-  g.addColorStop(0.12, '#52d6da');
-  g.addColorStop(0.34, '#1796c2');
-  g.addColorStop(0.58, '#0b6299');
-  g.addColorStop(0.78, '#0d6f8f');
-  g.addColorStop(1, '#2aa59a');
+  const colors = theme?.water ?? ['#b4f6ec', '#52d6da', '#1796c2', '#0b6299', '#0d6f8f', '#2aa59a'];
+  [0, 0.12, 0.34, 0.58, 0.78, 1].forEach((at, i) => g.addColorStop(at, colors[i]));
   c.fillStyle = g;
   c.fillRect(0, 0, w, h);
   const sun = c.createRadialGradient(w * 0.2, -h * 0.05, 0, w * 0.2, -h * 0.05, Math.max(w, h) * 0.6);
-  sun.addColorStop(0, 'rgba(255,255,235,.75)');
-  sun.addColorStop(1, 'rgba(255,255,235,0)');
+  const light = theme?.sun ?? '255,255,235';
+  sun.addColorStop(0, `rgba(${light},.75)`);
+  sun.addColorStop(1, `rgba(${light},0)`);
   c.fillStyle = sun;
   c.fillRect(0, 0, w, h);
 }
 
 /** Rạn xa: vẽ ở độ phân giải thấp rồi phóng lên nên mờ mềm mà không cần filter. */
-export function farReef(c: Ctx, w: number, h: number, horizon: number) {
-  for (const [dy, color, amp, seed] of [[-46, 'rgba(24,122,166,.55)', 70, 5], [6, 'rgba(10,82,128,.7)', 48, 19]] as const) {
+export function farReef(c: Ctx, w: number, h: number, horizon: number, theme?: Theme) {
+  const [far, near] = theme?.reef ?? ['rgba(24,122,166,.55)', 'rgba(10,82,128,.7)'];
+  for (const [dy, color, amp, seed] of [[-46, far, 70, 5], [6, near, 48, 19]] as const) {
     const [layer, l] = surface(w, h, 0.22);
     const rand = rng(seed);
     l.fillStyle = l.strokeStyle = color;

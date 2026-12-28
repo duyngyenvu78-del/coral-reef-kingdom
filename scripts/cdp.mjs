@@ -113,7 +113,7 @@ export async function run(shotsDir, body) {
     await send('Runtime.enable');
     await send('Network.enable');
     await send('Log.enable');
-    await within(body({ base, send, evaluate, waitFor, tap, click, shot, step, resize }), 'toàn bộ', 600000);
+    await within(body({ base, send, evaluate, waitFor, tap, click, shot, step, resize }), 'toàn bộ', 900000);
     await step('không có lỗi console / exception', async () => assert(!errors.length, errors.slice(0, 3).join(' | ')));
     await step('không có request 404 / hỏng', async () => assert(!badRequests.length, badRequests.slice(0, 3).join(' | ')));
   } catch (e) {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { levelById, playableStage } from '../game/reefWaves.ts';
+import { endlessUnlocked } from '../game/rewards.ts';
 import { useI18n } from '../i18n/I18nProvider.tsx';
 import { FitText } from '../ui/FitText.tsx';
 import { BackIcon, GearIcon, LockIcon } from '../ui/icons.tsx';
@@ -20,7 +21,8 @@ export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; on
   const [settings, setSettings] = useState(false);
   const current = useRef<HTMLButtonElement>(null);
   const unlocked = order(save.unlockedStage);
-  const latest = playableStage(save.unlockedStage);
+  const abyss = endlessUnlocked(save);
+  const latest = save.activeBattle?.stageId ?? (abyss ? 'endless' : playableStage(save.unlockedStage));
 
   useEffect(() => {
     current.current?.scrollIntoView({ block: 'nearest' });
@@ -40,19 +42,29 @@ export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; on
         </button>
       </header>
 
+      <nav className="jump">
+        {[...CHAPTERS, 6].map((n) => (
+          <button key={n} className={`dot theme-${n}`} aria-label={n === 6 ? t('chapter.endless') : t('chapter.label', { n })} onClick={() => document.getElementById(`chapter-${n}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+            {n === 6 ? '∞' : n}
+          </button>
+        ))}
+      </nav>
+
       <div className="voyage">
         {CHAPTERS.map((chapter) => {
-          const reached = order(`${chapter}-1`) <= unlocked;
-          const open = reached && !!levelById(`${chapter}-1`);
+          const open = order(`${chapter}-1`) <= unlocked && !!levelById(`${chapter}-1`);
+          const total = STAGES.reduce((sum, s) => sum + (save.stars[`${chapter}-${s}`] ?? 0), 0);
           return (
-            <section key={chapter} className={`chapter card theme-${chapter} ${open ? '' : 'soft-locked'}`}>
+            <section key={chapter} id={`chapter-${chapter}`} className={`chapter card theme-${chapter} ${open ? '' : 'soft-locked'}`}>
               <header>
                 <span className="medal">{chapter}</span>
                 <span className="chapter-name">
                   <small>{t('chapter.label', { n: chapter })}</small>
                   <FitText text={t(`chapter.${chapter}`)} />
                 </span>
-                {!open && (
+                {open ? (
+                  <span className="tally">★ {total}/15</span>
+                ) : (
                   <span className="lock" title={t('chapter.locked')}>
                     <LockIcon />
                   </span>
@@ -68,6 +80,7 @@ export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; on
                       <button
                         ref={id === latest ? current : undefined}
                         className={`node ${playable ? '' : 'locked'} ${id === latest ? 'current' : ''}`}
+                        data-stage={id}
                         disabled={!playable}
                         aria-label={`${t('map.stage', { s: id })}${playable ? '' : ` · ${t('chapter.locked')}`}`}
                         onClick={() => onPlay(id)}
@@ -81,20 +94,26 @@ export function MapScreen({ onBack, onPlay, onReplay }: { onBack: () => void; on
                   );
                 })}
               </ol>
-              {!open && <p className="hint">{t(reached ? 'soon.badge' : 'map.locked')}</p>}
+              {!open && <p className="hint">{t('map.locked')}</p>}
             </section>
           );
         })}
-        <section className="chapter card abyss soft-locked">
+        <section id="chapter-6" className={`chapter card abyss ${abyss ? '' : 'soft-locked'}`}>
           <header>
             <span className="medal">∞</span>
             <span className="chapter-name">
               <FitText text={t('chapter.endless')} />
-              <small>{t('map.endlessHint')}</small>
+              <small>{abyss ? `♛ ${t('endless.best')}: ${save.bestEndlessWave}` : t('map.endlessHint')}</small>
             </span>
-            <span className="lock">
-              <LockIcon />
-            </span>
+            {abyss ? (
+              <button ref={latest === 'endless' ? current : undefined} className={`node crown ${latest === 'endless' ? 'current' : ''}`} data-stage="endless" aria-label={t('chapter.endless')} onClick={() => onPlay('endless')}>
+                ♛
+              </button>
+            ) : (
+              <span className="lock">
+                <LockIcon />
+              </span>
+            )}
           </header>
         </section>
       </div>

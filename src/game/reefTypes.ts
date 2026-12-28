@@ -10,15 +10,18 @@ export const MAX_TIER = 5;
 export type UnitKind = 'turtle' | 'lobster' | 'octopus' | 'seahorse';
 export type Tier = 1 | 2 | 3 | 4 | 5;
 export type TileType = 'normal' | 'rock' | 'shell_econ';
-export type EnemyKind = 'crab' | 'stoneCrab' | 'swordfish' | 'jelly' | 'emperor' | 'crablet';
+export type EnemyKind =
+  | 'crab' | 'stoneCrab' | 'swordfish' | 'jelly' | 'emperor' | 'crablet'
+  | 'hermit' | 'hammerShark' | 'shard' | 'volcano' | 'octoLord' | 'ancient';
 export type TideMode = 'none' | 'gentle' | 'full';
 export type Tide = 'none' | 'high' | 'low';
 export type SkillId = 'vortex' | 'shield';
 export type Tag = 'light' | 'frost' | 'hammer' | 'tide' | 'pearl';
 export type BlessingId =
   | 'haste' | 'bounceRay' | 'frostBubble' | 'armorHammer' | 'coralArmor'
-  | 'pearlRain' | 'gateHeal' | 'fastCharge' | 'wideInk' | 'waveCrit';
-export type SynergyId = 'frostRay' | 'thunderHammer';
+  | 'pearlRain' | 'gateHeal' | 'fastCharge' | 'wideInk' | 'waveCrit'
+  | 'bigVortex' | 'twinShell' | 'counterSpike' | 'gateFrost' | 'forkRay' | 'quakeHammer' | 'tideCall';
+export type SynergyId = 'frostRay' | 'thunderHammer' | 'inkStorm' | 'coralReflect';
 export type Phase = 'prep' | 'battle' | 'blessing' | 'won' | 'lost';
 
 export interface Unit {
@@ -38,6 +41,8 @@ export interface Unit {
 export interface Cell {
   type: TileType;
   unit: Unit | null;
+  /** Giây còn lại của vết mực (Boss 4-5): không kéo/ghép được ô này. */
+  ink: number;
 }
 
 export interface Enemy {
@@ -51,6 +56,8 @@ export interface Enemy {
   slow: number;
   slowPower: number;
   freeze: number;
+  /** Trước tuổi này thì chưa bị đóng băng lại. */
+  thaw: number;
   age: number;
   special: number;
   shield: number;
@@ -59,6 +66,12 @@ export interface Enemy {
   attackedAt: number;
   /** Đã húc vào Cổng (không tính là bị hạ). */
   leaked: boolean;
+  /** Boss 2 pha: 1 rồi 2. */
+  phase: number;
+  /** Boss biến dị ở Vực Thẳm. */
+  mutant: boolean;
+  /** Đang bất động và miễn sát thương khi chuyển pha. */
+  guard: number;
 }
 
 export interface Projectile {
@@ -81,6 +94,14 @@ export type BattleEvent =
   | { type: 'full' }
   | { type: 'poor' }
   | { type: 'beam'; x: number; y: number; toY: number; frost: boolean; tier: Tier }
+  | { type: 'shellBreak'; x: number; y: number }
+  | { type: 'inkSpray'; cells: number[]; x: number; y: number }
+  | { type: 'wipe'; cell: number }
+  | { type: 'phase'; x: number; y: number }
+  | { type: 'stunWave'; x: number; y: number }
+  | { type: 'pulse' }
+  | { type: 'synergy'; id: SynergyId }
+  | { type: 'milestone'; wave: number }
   | { type: 'bounce'; x: number; y: number; x1: number; y1: number }
   | { type: 'ink'; x: number; y: number; radius: number }
   | { type: 'shot' }
@@ -120,6 +141,11 @@ export interface Level {
   shells: number[];
   rocks?: number[];
   tide: TideMode;
+  /** Quái ra từ hai hành lang sườn. */
+  flank?: boolean;
+  /** Có Giáp Đá dày hoặc Boss giáp: Smart Summon bảo hiểm Tôm Hùm/Bạch Tuộc. */
+  counters?: boolean;
+  endless?: boolean;
   waves: Spawn[][];
 }
 
@@ -152,8 +178,16 @@ export interface Battle {
   offers: BlessingId[];
   tide: Tide;
   stats: Stats;
+  /** Hạt giống và bộ đếm của RNG, lưu được để tiếp tục trận. */
+  seed: number;
+  rngState: number;
   rng: () => number;
   nextId: number;
+  /** Hệ số máu của đợt đang đánh (Vực Thẳm tăng dần). */
+  hpScale: number;
+  /** Các chủng tộc đã từng triệu hồi trong màn. */
+  seen: UnitKind[];
+  pulseIn: number;
   /** Lần triệu hồi đầu của hướng dẫn: ép ra đúng loại vào đúng ô. */
   scripted: { kind: UnitKind; cell: number } | null;
 }

@@ -64,7 +64,8 @@ function unlock() {
 
 export type Sfx =
   | 'tap' | 'bubble' | 'summon' | 'merge' | 'hammer' | 'ink' | 'ray' | 'charged' | 'vortex' | 'shield'
-  | 'card' | 'win' | 'lose' | 'deny' | 'coin' | 'zap' | 'gate';
+  | 'card' | 'win' | 'lose' | 'deny' | 'coin' | 'zap' | 'gate'
+  | 'armor' | 'wipe' | 'current' | 'phase' | 'synergy' | 'milestone' | 'splat';
 
 /** [tần số đầu, cuối, trễ, độ dài, âm lượng, dạng sóng] */
 type Note = [number, number, number, number, number, OscillatorType?];
@@ -87,6 +88,17 @@ const SOUNDS: Record<Sfx, Note[]> = {
   coin: [[988, 988, 0, 0.06, 0.07], [1319, 1319, 0.05, 0.14, 0.07]],
   zap: [[1200, 90, 0, 0.18, 0.09, 'sawtooth']],
   gate: [[130, 60, 0, 0.2, 0.18, 'triangle']],
+  // đá vỡ: tiếng nứt gắt rồi mảnh rơi
+  armor: [[760, 90, 0, 0.08, 0.14, 'square'], [320, 60, 0.05, 0.16, 0.13, 'sawtooth'], [1500, 500, 0.02, 0.05, 0.05, 'square']],
+  // lau sạch: chuỗi bọt đi lên
+  wipe: [[500, 1400, 0, 0.1, 0.11], [800, 1900, 0.06, 0.1, 0.09], [1200, 2600, 0.12, 0.14, 0.07]],
+  // hai dòng nước dâng
+  current: [[110, 420, 0, 0.6, 0.09, 'triangle'], [150, 520, 0.18, 0.6, 0.08, 'triangle']],
+  // chuyển pha: gầm trầm dưới nước
+  phase: [[90, 40, 0, 1.1, 0.22, 'sawtooth'], [140, 55, 0.08, 0.9, 0.16, 'square'], [60, 190, 0.5, 0.7, 0.14, 'triangle']],
+  synergy: [[523, 523, 0, 0.6, 0.1, 'triangle'], [659, 659, 0, 0.6, 0.09, 'triangle'], [784, 784, 0, 0.6, 0.09, 'triangle'], [1047, 1568, 0.14, 0.5, 0.08]],
+  milestone: [[392, 392, 0, 0.18, 0.14, 'triangle'], [587, 587, 0.12, 0.18, 0.13, 'triangle'], [784, 1175, 0.24, 0.55, 0.14, 'triangle']],
+  splat: [[240, 70, 0, 0.22, 0.14], [160, 50, 0.07, 0.2, 0.1]],
 };
 
 const last = new Map<Sfx, number>();

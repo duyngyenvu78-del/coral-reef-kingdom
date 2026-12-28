@@ -43,7 +43,7 @@ await run(OUT, async ({ base, send, evaluate, waitFor, tap, click, shot, step, r
   await step('splash không trắng', async () => {
     await resize(390, 844);
     await send('Page.navigate', { url: `${base}?lang=vi` });
-    await waitFor(`document.querySelector('.splash-title')`);
+    await waitFor(`document.querySelector('.splash.ready')`);
     await sleep(300);
     await shot('390-splash');
   });

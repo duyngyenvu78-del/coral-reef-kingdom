@@ -3,8 +3,9 @@
  * 4) cổng ngọc trai, 5) thủ lĩnh, 6) bọt khí.
  * Lớp tĩnh được cache offscreen theo devicePixelRatio. Màn đánh dùng battleCanvas.ts.
  */
-import { anemone, brainCoral, contactShadow, CORAL, coralBranch, drawUnit, ellipse, GATE_GEMS, GATE_PEARL, gloss, pearl, pearlGate, rng, rock, solid, sparkle, type Ctx, type UnitId, reducedMotion } from './reefArt.ts';
+import { anemone, brainCoral, contactShadow, CORAL, coralBranch, drawUnit, ellipse, GATE_GEMS, GATE_PEARL, gloss, pearlGate, rng, rock, sparkle, type Ctx, type UnitId, reducedMotion } from './reefArt.ts';
 import { getSave, subscribeSave } from '../storage.ts';
+import { createEmblem } from './splashEmblem.ts';
 import { animateKingdom, paintKingdomBack, restoredOf, BUILDINGS, BUILDING_BOX } from './kingdom.ts';
 import { paintSkinned } from './skins.ts';
 import { getSprite, loadSprites } from './spriteLoader.ts';
@@ -180,6 +181,7 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
   let W = 0, H = 0, dpr = 1, raf = 0, dead = false;
   let stage: Rect = { x: 0, y: 0, w: 1, h: 1 };
   let back: Surface, mid: Surface | null = null;
+  let emblem: ReturnType<typeof createEmblem> | null = null;
 
   const [rays, rc] = surface(200, 600, 1);
   {
@@ -250,6 +252,7 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
     back = b;
 
     mid = null;
+    emblem = mode === 'splash' ? createEmblem(stage, dpr) : null;
     if (mode === 'title') {
       const [m, mc] = surface(W, H, dpr);
       const { u, cx, ground } = layout;
@@ -411,7 +414,7 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
         else drawUnit(c, id, cx + dx * u, ground + dy * u, size * 1.08 * u, t, undefined, (k2, phase) => paintSkinned(k2, id, phase, skin));
       }
     } else {
-      splashShell(t);
+      emblem?.(c, t);
     }
 
     // 6. bọt khí
@@ -422,30 +425,6 @@ export function createOceanScene(canvas: HTMLCanvasElement, mode: SceneMode, get
       c.drawImage(bubble, x - b.r, y - b.r, b.r * 2, b.r * 2);
     }
     c.globalAlpha = 1;
-  }
-
-  /** Biểu tượng vỏ sò phát sáng ở màn chờ. */
-  function splashShell(t: number) {
-    const x = W / 2;
-    const y = H * 0.48;
-    const k = Math.min(W, H, 520) / 390;
-    const glow = c.createRadialGradient(x, y - 30 * k, 4, x, y - 30 * k, 170 * k);
-    glow.addColorStop(0, `rgba(255,250,220,${0.65 + Math.sin(t * 3) * 0.2})`);
-    glow.addColorStop(1, 'rgba(255,250,220,0)');
-    c.fillStyle = glow;
-    c.fillRect(0, 0, W, H);
-    c.save();
-    c.translate(x, y);
-    c.scale(k, k);
-    contactShadow(c, 8, 34, 90, 18);
-    for (let i = 0; i < 7; i++) {
-      const a = Math.PI * (1.07 + (i / 6) * 0.86);
-      solid(c, ellipse(Math.cos(a) * 36, 16 + Math.sin(a) * 36, 44, 17, a), ['#fff0f4', '#ff97ba', '#a4478f'], [-70, -64, 140, 90], 4);
-    }
-    solid(c, ellipse(0, 22, 30, 13), ['#fff3cf', '#efc271', '#96602f'], [-30, 9, 60, 26]);
-    pearl(c, 0, -2, 25);
-    sparkle(c, -10, -14, 10 + Math.sin(t * 4) * 4, 0.95);
-    c.restore();
   }
 
   const loop = (ms: number) => {
